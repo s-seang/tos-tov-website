@@ -43,16 +43,24 @@ const countryData = Object.fromEntries(
         <p class="zoom-head__tagline" data-zoom-tagline></p>
       </div>
 
-      <!-- Place dots (HTML on top of the SVG so the text stays sharp) -->
+      <!-- Leader lines from each place dot to its name (drawn by zoom.ts) -->
+      <svg class="leaders" data-map-leaders data-zoom-ui aria-hidden="true"></svg>
+
+      <!-- Place dots + names (HTML on top of the SVG so the text stays sharp) -->
       <ul class="spots" data-map-spots data-zoom-ui aria-label="Places"></ul>
     </div>
 
     <!-- Photo pop-up for a place (outside the frame so it is never cut off) -->
     <div class="place-pop" data-place-pop hidden aria-hidden="true">
-      <img class="place-pop__photo" data-place-pop-img alt="" hidden />
-      <div class="place-pop__text">
-        <p class="place-pop__name" data-place-pop-name></p>
-        <p class="place-pop__kind" data-place-pop-kind></p>
+      <!-- the inner card does the grow-in; the outer box only positions it -->
+      <div class="place-pop__card">
+        <div class="place-pop__frame">
+          <img class="place-pop__photo" data-place-pop-img alt="" hidden />
+          <div class="place-pop__caption">
+            <p class="place-pop__kind" data-place-pop-kind></p>
+            <p class="place-pop__name" data-place-pop-name></p>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -76,12 +84,7 @@ const countryData = Object.fromEntries(
   .explorer__frame {
     position: relative;
     overflow: hidden; /* zoomed-in neighbours stay inside the box */
-    border-radius: var(--radius-lg);
-    transition: background-color 0.6s ease;
-  }
-  /* Slight shade while zoomed so names stay readable on any photo */
-  .explorer__frame.is-zoomed {
-    background: rgb(15 30 35 / 0.3);
+    /* No box or shade: the map sits straight on the hero photo */
   }
 
   .explorer__hint {
@@ -131,6 +134,7 @@ const countryData = Object.fromEntries(
   .zoom-head__name:focus,
   .zoom-head__name:focus-visible {
     outline: none; /* focus is moved here for screen readers only */
+    box-shadow: none;
   }
   .zoom-head__tagline {
     margin-top: var(--space-1);
@@ -138,123 +142,218 @@ const countryData = Object.fromEntries(
     color: rgb(251 248 242 / 0.8);
   }
 
-  /* ---------- Place dots + labels (created by zoom.ts) ---------- */
+  /* ---------- Places: dot, leader line, name (created by zoom.ts) ---------- */
+  .leaders,
   .spots {
     position: absolute;
     inset: 0;
+    width: 100%;
+    height: 100%;
     margin: 0;
     padding: 0;
     list-style: none;
-    pointer-events: none; /* only the dots themselves are clickable */
+    overflow: visible;
+    pointer-events: none; /* only dots + names are interactive */
   }
+
+  /* Leader line: thin, light, draws itself in from the dot */
+  .leaders :global(.leader) {
+    fill: none;
+    stroke: rgb(251 248 242 / 0.7);
+    stroke-width: 1;
+    stroke-linejoin: round;
+    stroke-dasharray: 600;
+    stroke-dashoffset: 600;
+    filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.6));
+    animation: draw-line 0.7s ease-out forwards;
+    transition: stroke 0.15s ease, stroke-width 0.15s ease;
+  }
+  .leaders :global(.leader.is-active) {
+    stroke: var(--color-sandstone);
+    stroke-width: 1.75;
+  }
+
+  /* Dot on the exact spot */
   .spots :global(.spot) {
     position: absolute;
-    transform: translate(-6px, -50%); /* dot centre sits on the point */
-    animation: fade-in 0.4s ease-out both;
+    width: 12px;
+    height: 12px;
+    margin: -6px 0 0 -6px; /* centre on the point */
+    border-radius: 50%;
+    background: var(--color-saffron);
+    box-shadow:
+      0 0 0 2px rgb(255 255 255 / 0.95),
+      0 1px 6px rgb(0 0 0 / 0.5);
+    pointer-events: auto;
+    cursor: pointer;
+    animation: dot-in 0.35s ease-out both;
   }
-  .spots :global(.spot__button) {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding: 2px;
+  .spots :global(.spot--gem) {
+    background: var(--color-jade);
+  }
+
+  /* Name at the end of the line */
+  .spots :global(.spot-label-row) {
+    position: absolute;
+    transform: translateY(-50%);
+  }
+  .spots :global(.spot-label-row--left) {
+    transform: translate(-100%, -50%); /* right edge touches the line */
+  }
+  .spots :global(.spot-label) {
+    padding: 3px 4px;
     background: none;
     border: 0;
     border-radius: 4px;
     color: var(--color-white);
     font: inherit;
-    font-size: var(--text-xs);
+    font-size: var(--text-sm);
     font-weight: 600;
     white-space: nowrap;
-    text-shadow: 0 1px 3px rgb(0 0 0 / 0.8);
+    text-shadow: 0 1px 4px rgb(0 0 0 / 0.85);
     cursor: pointer;
     pointer-events: auto;
+    animation: fade-in 0.4s ease-out both;
+    transition: color 0.15s ease;
   }
-  .spots :global(.spot__button::before) {
-    content: "";
-    flex: none;
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    background: var(--color-saffron);
-    box-shadow: 0 0 0 2px rgb(255 255 255 / 0.9);
-    transition: transform 0.15s ease;
-  }
-  .spots :global(.spot--gem .spot__button::before) {
-    background: var(--color-jade);
-  }
-  .spots :global(.spot__button:hover::before),
-  .spots :global(.spot__button:focus-visible::before) {
-    transform: scale(1.35);
-  }
-  /* Label on the left of the dot (set by the script to avoid overlaps) */
-  .spots :global(.spot--left) {
-    transform: translate(calc(-100% + 6px), -50%);
-  }
-  .spots :global(.spot--left .spot__button) {
-    flex-direction: row-reverse;
-  }
-  /* No room for the label: dot only (the name shows in the photo pop-up) */
-  .spots :global(.spot--quiet .spot__button) {
-    color: transparent;
-    text-shadow: none;
+  .spots :global(.spot-label.is-active) {
+    color: var(--color-sandstone);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 4px;
   }
 
-  /* ---------- Photo pop-up ---------- */
+  @keyframes draw-line {
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+  @keyframes dot-in {
+    from {
+      opacity: 0;
+      transform: scale(0.4);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .leaders :global(.leader) {
+      animation: none;
+      stroke-dashoffset: 0;
+    }
+    .spots :global(.spot),
+    .spots :global(.spot-label) {
+      animation: none;
+    }
+  }
+
+  /* ---------- Photo pop-up ----------
+     Opens at the end of a place's line, over its name: a plain
+     photo with rounded corners and the name written on it. */
   .place-pop {
     position: absolute;
     z-index: 6;
-    width: 15rem;
-    background: var(--color-sandstone);
-    color: var(--color-ink);
-    box-shadow: var(--shadow-card);
-    border-radius: var(--radius-sm);
-    overflow: hidden;
-    text-align: left;
+    width: 18rem;
     pointer-events: none; /* never block the dots under it */
-    transform: translate(-50%, calc(-100% - 16px)); /* above the dot */
-    animation: fade-in 0.15s ease-out;
   }
   .place-pop[hidden] {
     display: none;
   }
-  .place-pop.place-pop--below {
-    transform: translate(-50%, 16px);
+
+  .place-pop__card {
+    transform-origin: 0 50%; /* grows out of the line end */
+    animation: pop-in 0.25s ease-out;
+  }
+  .place-pop--left .place-pop__card {
+    transform-origin: 100% 50%;
+  }
+
+  .place-pop__frame {
+    position: relative;
+    overflow: hidden;
+    aspect-ratio: 4 / 3;
+    border-radius: var(--radius-lg);
+    background: var(--color-pond-deep);
+    box-shadow: 0 16px 36px rgb(10 20 15 / 0.45);
   }
   .place-pop__photo {
-    display: block;
+    position: absolute;
+    inset: 0;
     width: 100%;
-    aspect-ratio: 16 / 10;
+    height: 100%;
     object-fit: cover;
-    background: rgb(0 0 0 / 0.08);
+    opacity: 0;
+    transform: scale(1.04);
+    transition:
+      opacity 0.35s ease,
+      transform 1.2s ease-out;
+  }
+  /* Set by zoom.ts once the photo has loaded */
+  .place-pop__photo.is-loaded {
+    opacity: 1;
+    transform: scale(1);
   }
   .place-pop__photo[hidden] {
     display: none;
   }
-  .place-pop__text {
-    padding: var(--space-2) var(--space-3) var(--space-3);
+
+  /* Name on the lower part of the photo */
+  .place-pop__caption {
+    position: absolute;
+    inset: auto 0 0;
+    padding: var(--space-6) var(--space-3) var(--space-3);
+    text-align: left;
+    color: var(--color-white);
+    /* dark shade at the bottom so the name reads on any photo */
+    background: linear-gradient(to top, rgb(12 22 17 / 0.85), rgb(12 22 17 / 0.4) 60%, transparent);
+  }
+  .place-pop__photo[hidden] + .place-pop__caption {
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
   }
   .place-pop__name {
     font-family: var(--font-display);
-    font-size: var(--text-md);
-    line-height: 1.2;
+    font-size: 1.4rem;
+    line-height: 1.15;
+    text-wrap: balance;
   }
   .place-pop__kind {
-    display: flex;
+    display: inline-flex;
     align-items: center;
     gap: 6px;
-    margin-top: 2px;
+    margin-bottom: 2px;
     font-size: var(--text-xs);
-    color: var(--color-ink-muted);
   }
   .place-pop__kind::before {
     content: "";
-    width: 8px;
-    height: 8px;
+    width: 7px;
+    height: 7px;
     border-radius: 50%;
     background: var(--color-saffron);
   }
   .place-pop__kind[data-kind="gem"]::before {
     background: var(--color-jade);
+  }
+
+  /* While a photo is open, its name under it steps back (the photo shows it) */
+  .spots :global(.spot-label.is-active) {
+    opacity: 0;
+  }
+
+  @keyframes pop-in {
+    from {
+      opacity: 0;
+      transform: scale(0.9);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .place-pop__card {
+      animation: none;
+    }
+    .place-pop__photo {
+      transform: none;
+      transition: none;
+    }
   }
 
   @keyframes fade-in {
@@ -274,7 +373,10 @@ const countryData = Object.fromEntries(
       display: none;
     }
     .place-pop {
-      width: 12rem;
+      width: 14rem;
+    }
+    .place-pop__name {
+      font-size: 1.1rem;
     }
   }
 </style>

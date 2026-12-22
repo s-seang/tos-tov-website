@@ -57,6 +57,8 @@ export const photoCredits: PhotoCredit[] = [
   { image: "Colosseum, Italy", author: "Wikimedia Commons contributor", license: "CC BY-SA 4.0", source: commons("Colosseo_2020.jpg") },
   { image: "Grand Canyon, USA", author: "Lennart Sikkema", license: "CC BY 3.0", source: commons("Canyon_River_Tree_(165872763).jpeg") },
   { image: "Christ the Redeemer, Brazil", author: "Arne Müseler", license: "CC BY-SA 3.0 DE", source: commons("Christ_the_Redeemer_-_Cristo_Redentor.jpg") },
+  { image: "Christ over Rio (Brazil background)", author: "Artyominc", license: "CC BY-SA 3.0", source: commons("Christ_on_Corcovado_mountain.JPG") },
+  { image: "Mont-Saint-Michel from the air (France background)", author: "Amaustan", license: "CC BY-SA 4.0", source: commons("Mont-Saint-Michel_vu_du_ciel.jpg") },
   { image: "Giza, Egypt", author: "KennyOMG", license: "CC BY-SA 4.0", source: commons("Pyramids_of_the_Giza_Necropolis.jpg") },
   { image: "Sydney Opera House, Australia", author: "Matthew Field", license: "CC BY-SA 3.0", source: commons("Sydney_opera_house_side_view.jpg") },
   { image: "Taj Mahal, India", author: "Yann; edited by Jim Carter", license: "CC BY-SA 4.0", source: commons("Taj_Mahal_(Edited).jpeg") },

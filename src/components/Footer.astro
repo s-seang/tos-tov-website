@@ -5,6 +5,10 @@
    and a fold-out list of photo credits.
    ============================================================= */
 import { photoCredits, site } from "@/data/site";
+import { placeCredits } from "@/data/placeCredits";
+
+// Site photos first, then the place photos from the zoomed map
+const credits = [...photoCredits, ...placeCredits];
 
 const year = new Date().getFullYear();
 ---
@@ -20,7 +24,7 @@ const year = new Date().getFullYear();
       <summary>Photo credits</summary>
       <ul>
         {
-          photoCredits.map((c) => (
+          credits.map((c) => (
             <li>
               <a href={c.source} target="_blank" rel="noopener">{c.image}</a>: {c.author}, {c.license}
             </li>
