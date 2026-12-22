@@ -1,0 +1,170 @@
+---
+/* =============================================================
+   WORLD EXPLORER (map + hover card + details panel)
+   Closed:  the map sits in the middle.
+   Open:    the map slides to the left and the details panel
+            for the clicked country appears on the right.
+   The open/close switch is the class "is-open" on .explorer,
+   toggled by src/scripts/worldMap.ts.
+   ============================================================= */
+import WorldMap from "./WorldMap.astro";
+import CountryTooltip from "./CountryTooltip.astro";
+import CountryPanel from "./CountryPanel.astro";
+import Icon from "@/components/Icon.astro";
+import { countries } from "@/data/countries";
+
+// Small data set the hover card needs, passed to the browser as JSON.
+const tooltipData = Object.fromEntries(
+  countries.map((c) => [c.id, { image: c.image, tagline: c.tagline }]),
+);
+---
+
+<div class="explorer" data-explorer>
+  <!-- ---------- Left (or centre): the map ---------- -->
+  <div class="explorer__map">
+    <WorldMap />
+    <CountryTooltip />
+    <p class="explorer__hint">Hover a country to preview it. Click a dot to open its guide.</p>
+  </div>
+
+  <!-- ---------- Right: details panel ---------- -->
+  <aside class="explorer__side" aria-label="Country details" data-explorer-side>
+    <!-- Fixed-width inner box: keeps the panel's height steady while the column animates -->
+    <div class="explorer__side-inner">
+      <button type="button" class="explorer__close" data-explorer-close aria-label="Close country details">
+        <Icon name="close" />
+      </button>
+
+      <!-- One panel per country with a guide -->
+      {countries.map((country) => <CountryPanel country={country} />)}
+
+      <!-- Fallback for countries without a guide -->
+      <article class="explorer__empty" data-country-panel="none" hidden>
+        <h2 class="explorer__empty-title" tabindex="-1" data-empty-name>Country</h2>
+        <p>We don't have a guide for this country yet. Start with Cambodia, where you can also book hotels and restaurants.</p>
+        <button type="button" class="button button--primary" data-open-country="116">Open the Cambodia guide</button>
+      </article>
+    </div>
+  </aside>
+</div>
+
+<!-- Data for the hover card (read by worldMap.ts) -->
+<script type="application/json" data-tooltip-data set:html={JSON.stringify(tooltipData)} />
+
+<style>
+  /* ---------- Layout + slide transition ----------
+     Closed: right column is 0 wide, map fills the row.
+     Open:   columns animate to 1.3fr / 1fr, so the map
+             shrinks to the left and the panel slides in. */
+  .explorer {
+    position: relative; /* the closed panel is positioned inside this box */
+    display: grid;
+    grid-template-columns: 1fr 0fr;
+    column-gap: 0;
+    align-items: center;
+    transition:
+      grid-template-columns 0.6s cubic-bezier(0.3, 0.7, 0.2, 1),
+      column-gap 0.6s cubic-bezier(0.3, 0.7, 0.2, 1);
+  }
+  .explorer.is-open {
+    grid-template-columns: 1.3fr 1fr;
+    column-gap: var(--space-6);
+  }
+
+  /* ---------- Map column ---------- */
+  .explorer__map {
+    position: relative; /* tooltip is positioned inside this box */
+    min-width: 0;
+  }
+  .explorer__hint {
+    margin-top: var(--space-3);
+    font-size: var(--text-sm);
+    opacity: 0.85;
+    text-shadow: 0 1px 8px rgb(0 0 0 / 0.5);
+  }
+
+  /* ---------- Side column ---------- */
+  .explorer__side {
+    position: relative;
+    min-width: 0;
+    overflow: hidden;
+    opacity: 0;
+    transform: translateX(2rem);
+    transition:
+      opacity 0.35s ease,
+      transform 0.6s cubic-bezier(0.3, 0.7, 0.2, 1);
+  }
+  .explorer.is-open .explorer__side {
+    opacity: 1;
+    transform: none;
+    transition-delay: 0.15s; /* panel follows the map */
+  }
+  /* Closed: take the panel out of the layout so it can't stretch the row */
+  .explorer:not(.is-open) .explorer__side {
+    position: absolute;
+    visibility: hidden;
+  }
+  .explorer__side-inner {
+    position: relative; /* anchor for the close button */
+    width: clamp(20rem, 36vw, 28rem);
+  }
+
+  .explorer__close {
+    position: absolute; /* top-right corner of the panel */
+    top: var(--space-3);
+    right: var(--space-3);
+    z-index: 2;
+    display: grid;
+    place-items: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    background: var(--color-sandstone);
+    border: 0;
+    border-radius: var(--radius-pill);
+    color: var(--color-ink);
+    cursor: pointer;
+    box-shadow: var(--shadow-card);
+  }
+
+  /* ---------- "No guide yet" panel ---------- */
+  .explorer__empty {
+    display: grid;
+    gap: var(--space-4);
+    padding: var(--space-6) var(--space-5);
+    background: var(--color-sandstone);
+    color: var(--color-ink);
+    text-align: left;
+  }
+  .explorer__empty[hidden] {
+    display: none;
+  }
+  .explorer__empty-title {
+    font-family: var(--font-display);
+    font-weight: 400;
+    font-size: var(--text-xl);
+    padding-right: var(--space-7); /* room for the close button */
+    outline: none;
+  }
+  .explorer__empty .button {
+    justify-self: start;
+  }
+
+  /* ---------- Mobile: panel opens under the map ---------- */
+  @media (max-width: 860px) {
+    .explorer,
+    .explorer.is-open {
+      grid-template-columns: 1fr;
+      row-gap: var(--space-5);
+    }
+    .explorer__side {
+      display: none;
+      transform: none;
+    }
+    .explorer.is-open .explorer__side {
+      display: block;
+    }
+    .explorer__side-inner {
+      width: 100%;
+    }
+  }
+</style>

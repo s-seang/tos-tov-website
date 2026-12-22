@@ -1,0 +1,140 @@
+---
+/* =============================================================
+   BOOKING DIALOG
+   A pop-up form that opens when someone clicks "Book a room"
+   or "Book a table". Logic: src/scripts/booking.ts.
+   NOTE: there is no backend yet — on submit we only show a
+   confirmation. Connect the form to your booking API later.
+   ============================================================= */
+import Icon from "./Icon.astro";
+
+const today = new Date().toISOString().slice(0, 10);
+---
+
+<dialog class="booking" data-booking-dialog aria-labelledby="booking-title">
+  <!-- ---------- Step 1: the form ---------- -->
+  <form class="booking__form" data-booking-form>
+    <header class="booking__head">
+      <div>
+        <p class="booking__kind" data-booking-kind>Book a room</p>
+        <h2 id="booking-title" class="booking__title" data-booking-name>Listing name</h2>
+      </div>
+      <button type="button" class="booking__close" data-booking-close aria-label="Close">
+        <Icon name="close" />
+      </button>
+    </header>
+
+    <div class="booking__grid">
+      <label>
+        Date
+        <input type="date" name="date" min={today} value={today} required />
+      </label>
+      <label>
+        People
+        <input type="number" name="people" min="1" max="20" value="2" required />
+      </label>
+      <label class="booking__wide">
+        Your name
+        <input type="text" name="name" autocomplete="name" required />
+      </label>
+      <label class="booking__wide">
+        Email or phone
+        <input type="text" name="contact" autocomplete="email" required />
+      </label>
+    </div>
+
+    <button type="submit" class="button button--primary booking__submit">Request booking</button>
+  </form>
+
+  <!-- ---------- Step 2: confirmation ---------- -->
+  <div class="booking__done" data-booking-done hidden>
+    <h2 class="booking__title">Booking requested</h2>
+    <p data-booking-summary></p>
+    <p>We'll confirm by email or phone within 24 hours.</p>
+    <button type="button" class="button button--primary" data-booking-close>Done</button>
+  </div>
+</dialog>
+
+<style>
+  /* ---------- Dialog box ---------- */
+  .booking {
+    width: min(100% - 2rem, 30rem);
+    padding: var(--space-6);
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: var(--color-sandstone);
+    color: var(--color-ink);
+    box-shadow: var(--shadow-card);
+  }
+  .booking::backdrop {
+    background: rgb(20 35 28 / 0.6);
+  }
+  .booking[open] {
+    animation: booking-open 0.2s ease-out;
+  }
+  @keyframes booking-open {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+
+  /* ---------- Head ---------- */
+  .booking__head {
+    display: flex;
+    justify-content: space-between;
+    align-items: start;
+    gap: var(--space-4);
+  }
+  .booking__kind {
+    font-size: var(--text-sm);
+    color: var(--color-ink-muted);
+  }
+  .booking__title {
+    font-family: var(--font-display);
+    font-weight: 400;
+    font-size: var(--text-lg);
+    line-height: 1.2;
+  }
+  .booking__close {
+    padding: var(--space-1);
+    background: none;
+    border: 0;
+    cursor: pointer;
+  }
+
+  /* ---------- Fields ---------- */
+  .booking__grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-4);
+    margin-block: var(--space-5);
+  }
+  .booking__grid label {
+    display: grid;
+    gap: var(--space-1);
+    font-size: var(--text-sm);
+  }
+  .booking__wide {
+    grid-column: 1 / -1;
+  }
+  .booking__grid input {
+    padding: 0.55rem 0.6rem;
+    background: var(--color-white);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-sm);
+  }
+  .booking__submit {
+    width: 100%;
+    padding-block: var(--space-3);
+  }
+
+  /* ---------- Confirmation ---------- */
+  .booking__done {
+    display: grid;
+    gap: var(--space-4);
+  }
+  .booking__done[hidden] {
+    display: none;
+  }
+</style>

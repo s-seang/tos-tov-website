@@ -1,0 +1,134 @@
+/* =============================================================
+   GLOBAL STYLES
+   Base resets + a few shared helpers (.container, .button,
+   .section-title). Component-specific styles live inside each
+   component file in src/components/.
+   ============================================================= */
+
+@import "./tokens.css";
+
+/* ---------- 1. Reset ---------- */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: var(--text-base);
+  line-height: 1.55;
+  color: var(--color-ink);
+  background: var(--color-pond);
+  -webkit-font-smoothing: antialiased;
+}
+
+img {
+  display: block;
+  max-width: 100%;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+a {
+  color: inherit;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+/* ---------- 2. Accessibility ---------- */
+:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+  border-radius: var(--radius-sm);
+}
+
+/* Text only for screen readers */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* ---------- 3. Layout helper ---------- */
+.container {
+  width: min(100% - 2.5rem, var(--page-width));
+  margin-inline: auto;
+}
+
+/* ---------- 4. Section title (e.g. "More places") ---------- */
+.section-title {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: var(--text-lg);
+  letter-spacing: 0.06em;
+  text-align: center;
+  color: var(--color-white);
+}
+
+/* ---------- 5. Buttons ---------- */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: 0.6rem 1.2rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+/* Main action — saffron */
+.button--primary {
+  background: var(--color-saffron);
+  color: var(--color-white);
+}
+.button--primary:hover {
+  background: var(--color-saffron-dark);
+}
+
+/* Quiet action — outlined, used on white cards */
+.button--outline {
+  background: transparent;
+  border: 1px solid var(--color-ink);
+  padding: 0.4rem 0.9rem;
+  font-size: var(--text-xs);
+}
+.button--outline:hover {
+  background: var(--color-ink);
+  color: var(--color-white);
+}

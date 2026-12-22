@@ -1,0 +1,77 @@
+---
+/* =============================================================
+   COUNTRY TOOLTIP (hover card)
+   Pops up just above the cursor when hovering a country.
+   One card is reused for every country; worldMap.ts fills in
+   the photo, name and line, and moves it to the cursor.
+   ============================================================= */
+---
+
+<div class="tooltip" data-map-tooltip hidden aria-hidden="true">
+  <!-- src is set by worldMap.ts; hidden until a country with a photo is hovered -->
+  <img class="tooltip__photo" data-tooltip-photo alt="" hidden />
+  <div class="tooltip__text">
+    <p class="tooltip__name" data-tooltip-name></p>
+    <p class="tooltip__line" data-tooltip-line></p>
+  </div>
+</div>
+
+<style>
+  .tooltip {
+    position: absolute;
+    z-index: 5;
+    width: 13rem;
+    background: var(--color-sandstone);
+    color: var(--color-ink);
+    box-shadow: var(--shadow-card);
+    pointer-events: none; /* never block the map under it */
+
+    /* sits centered above the cursor point set by the script */
+    transform: translate(-50%, calc(-100% - 14px));
+    animation: tooltip-in 0.15s ease-out;
+  }
+  .tooltip[hidden] {
+    display: none;
+  }
+
+  /* Small arrow pointing at the cursor */
+  .tooltip::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    bottom: -6px;
+    width: 12px;
+    height: 12px;
+    background: var(--color-sandstone);
+    transform: translateX(-50%) rotate(45deg);
+  }
+
+  .tooltip__photo {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+  }
+  .tooltip__photo[hidden] {
+    display: none;
+  }
+  .tooltip__text {
+    position: relative; /* above the arrow */
+    z-index: 1;
+    padding: var(--space-2) var(--space-3) var(--space-3);
+  }
+  .tooltip__name {
+    font-family: var(--font-display);
+    font-size: var(--text-md);
+    line-height: 1.2;
+  }
+  .tooltip__line {
+    font-size: var(--text-xs);
+    color: var(--color-ink-muted);
+  }
+
+  @keyframes tooltip-in {
+    from {
+      opacity: 0;
+    }
+  }
+</style>

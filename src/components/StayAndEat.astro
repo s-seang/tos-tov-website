@@ -1,0 +1,198 @@
+---
+/* =============================================================
+   STAY & EAT
+   Hotels and restaurants people can book.
+   - The search bar (hero) and card buttons filter these lists
+     by province — see src/scripts/search.ts.
+   - Each "Book" button opens the booking dialog
+     — see src/scripts/booking.ts.
+   Edit the listings in src/data/listings.ts.
+   ============================================================= */
+import type { Listing } from "@/types";
+import { restaurants, stays } from "@/data/listings";
+
+// The two lists shown side by side.
+const groups: { id: string; title: string; items: Listing[]; bookLabel: string }[] = [
+  { id: "stay", title: "Hotels", items: stays, bookLabel: "Book a room" },
+  { id: "eat", title: "Restaurants", items: restaurants, bookLabel: "Book a table" },
+];
+---
+
+<section id="stay-eat" class="stay-eat" aria-labelledby="stay-eat-title">
+  <div class="container stay-eat__inner">
+    <!-- ---------- Photo column ---------- -->
+    <figure class="stay-eat__photo">
+      <img src="/images/fish-amok.jpg" alt="Fish amok served in a banana-leaf cup with rice" loading="lazy" />
+      <figcaption>Fish amok, steamed in banana leaf</figcaption>
+    </figure>
+
+    <!-- ---------- Lists column ---------- -->
+    <div class="stay-eat__lists">
+      <h2 id="stay-eat-title" class="stay-eat__title">Stay &amp; eat</h2>
+
+      <!-- Filter status: filled in by search.ts after a search -->
+      <p class="stay-eat__status" data-filter-status hidden>
+        <span data-filter-text></span>
+        <button type="button" class="stay-eat__clear" data-filter-clear>Show all of Cambodia</button>
+      </p>
+
+      {
+        groups.map((group) => (
+          <div class="stay-eat__group" data-group={group.id}>
+            <h3 class="stay-eat__group-title">{group.title}</h3>
+            <ul class="listing-list">
+              {group.items.map((item) => (
+                <li class="listing" data-province={item.province}>
+                  <div class="listing__info">
+                    <p class="listing__name">{item.name}</p>
+                    <p class="listing__detail">
+                      {item.province}. {item.detail}
+                    </p>
+                  </div>
+                  <p class="listing__price">{item.price}</p>
+                  <button
+                    type="button"
+                    class="button button--primary"
+                    data-book-name={item.name}
+                    data-book-kind={item.kind}
+                  >
+                    {group.bookLabel}
+                  </button>
+                </li>
+              ))}
+            </ul>
+            {/* Shown by search.ts when nothing matches */}
+            <p class="stay-eat__empty" data-empty hidden>
+              Nothing listed here yet. Try another province.
+            </p>
+          </div>
+        ))
+      }
+    </div>
+  </div>
+</section>
+
+<style>
+  .stay-eat {
+    padding-block: var(--space-8);
+    background: var(--color-sandstone);
+    scroll-margin-top: var(--space-4);
+  }
+  .stay-eat__inner {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    gap: var(--space-7);
+    align-items: start;
+  }
+
+  /* ---------- Photo ---------- */
+  .stay-eat__photo {
+    margin: 0;
+    position: sticky;
+    top: var(--space-5);
+  }
+  .stay-eat__photo img {
+    width: 100%;
+    aspect-ratio: 3 / 4;
+    object-fit: cover;
+  }
+  .stay-eat__photo figcaption {
+    margin-top: var(--space-2);
+    font-size: var(--text-xs);
+    color: var(--color-ink-muted);
+  }
+
+  /* ---------- Titles ---------- */
+  .stay-eat__title {
+    font-family: var(--font-display);
+    font-weight: 400;
+    font-size: var(--text-xl);
+    letter-spacing: 0.03em;
+  }
+  .stay-eat__group {
+    margin-top: var(--space-6);
+  }
+  .stay-eat__group-title {
+    padding-bottom: var(--space-2);
+    font-size: var(--text-md);
+    font-weight: 600;
+    border-bottom: 2px solid var(--color-ink);
+  }
+
+  /* ---------- Filter status ---------- */
+  .stay-eat__status {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    align-items: baseline;
+    margin-top: var(--space-3);
+    color: var(--color-ink-muted);
+  }
+  .stay-eat__status[hidden] {
+    display: none;
+  }
+  .stay-eat__clear {
+    padding: 0;
+    background: none;
+    border: 0;
+    color: var(--color-pond-deep);
+    font-weight: 600;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+  .stay-eat__empty {
+    padding-block: var(--space-4);
+    color: var(--color-ink-muted);
+  }
+
+  /* ---------- One listing row ---------- */
+  .listing-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .listing {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    gap: var(--space-5);
+    align-items: center;
+    padding-block: var(--space-4);
+    border-bottom: 1px solid var(--color-line);
+  }
+  .listing[hidden] {
+    display: none;
+  }
+  .listing__name {
+    font-weight: 600;
+  }
+  .listing__detail {
+    font-size: var(--text-sm);
+    color: var(--color-ink-muted);
+  }
+  .listing__price {
+    font-size: var(--text-sm);
+    white-space: nowrap;
+  }
+
+  /* ---------- Mobile ---------- */
+  @media (max-width: 860px) {
+    .stay-eat__inner {
+      grid-template-columns: 1fr;
+    }
+    .stay-eat__photo {
+      position: static;
+    }
+    .stay-eat__photo img {
+      aspect-ratio: 16 / 9;
+    }
+  }
+  @media (max-width: 560px) {
+    .listing {
+      grid-template-columns: 1fr auto;
+      row-gap: var(--space-2);
+    }
+    .listing__info {
+      grid-column: 1 / -1;
+    }
+  }
+</style>

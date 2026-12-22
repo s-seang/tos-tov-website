@@ -1,0 +1,122 @@
+---
+/* =============================================================
+   HEADER
+   Sits on top of the hero photo:
+   [ Khmer logo ]      [ icon nav pill ]      [ language switch ]
+   ============================================================= */
+import Icon from "./Icon.astro";
+import { navItems, site } from "@/data/site";
+---
+
+<header class="header">
+  <!-- ---------- Logo ---------- -->
+  <a class="header__logo" href="#top" aria-label={`${site.name} home`}>
+    <span class="header__logo-khmer" lang="km">{site.nameKhmer}</span>
+    <span class="header__logo-latin">{site.name.toLowerCase()}</span>
+  </a>
+
+  <!-- ---------- Icon navigation pill ---------- -->
+  <nav class="header__nav" aria-label="Main">
+    {
+      navItems.map((item) => (
+        <a class="header__nav-link" href={item.href} title={item.label}>
+          <Icon name={item.icon} />
+          <span class="visually-hidden">{item.label}</span>
+        </a>
+      ))
+    }
+  </nav>
+
+  <!-- ---------- Language switch ---------- -->
+  <div class="header__lang" role="group" aria-label="Language">
+    <button type="button" aria-pressed="true">EN</button>
+    <button type="button" aria-pressed="false" lang="km">ខ្មែរ</button>
+  </div>
+</header>
+
+<style>
+  /* ---------- Layout: 3 columns over the hero ---------- */
+  .header {
+    position: absolute;
+    inset: 0 0 auto 0;
+    z-index: 10;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    padding: var(--space-5) clamp(1.25rem, 3vw, 2.5rem);
+    color: var(--color-white);
+  }
+
+  /* ---------- Logo ---------- */
+  .header__logo {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.1;
+    text-decoration: none;
+    justify-self: start;
+  }
+  .header__logo-khmer {
+    font-family: var(--font-khmer-display);
+    font-size: var(--text-md);
+  }
+  .header__logo-latin {
+    font-size: var(--text-xs);
+    letter-spacing: 0.2em;
+    opacity: 0.85;
+  }
+
+  /* ---------- Nav pill ---------- */
+  .header__nav {
+    display: flex;
+    gap: var(--space-1);
+    padding: var(--space-1) var(--space-3);
+    background: rgb(255 255 255 / 0.22);
+    border: 1px solid rgb(255 255 255 / 0.35);
+    border-radius: var(--radius-sm);
+    backdrop-filter: blur(6px);
+  }
+  .header__nav-link {
+    display: grid;
+    place-items: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: var(--radius-sm);
+  }
+  .header__nav-link:hover {
+    background: rgb(255 255 255 / 0.2);
+  }
+
+  /* ---------- Language switch ---------- */
+  .header__lang {
+    justify-self: end;
+    display: flex;
+    gap: var(--space-1);
+  }
+  .header__lang button {
+    padding: var(--space-1) var(--space-2);
+    background: none;
+    border: 0;
+    color: var(--color-white);
+    font-size: var(--text-sm);
+    opacity: 0.7;
+    cursor: pointer;
+  }
+  .header__lang button[aria-pressed="true"] {
+    opacity: 1;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+
+  /* ---------- Mobile: logo + lang on top row, nav below ---------- */
+  @media (max-width: 640px) {
+    .header {
+      grid-template-columns: 1fr 1fr;
+      row-gap: var(--space-4);
+    }
+    .header__nav {
+      grid-column: 1 / -1;
+      grid-row: 2;
+      justify-self: center;
+    }
+  }
+</style>

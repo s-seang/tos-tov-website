@@ -1,0 +1,52 @@
+/* =============================================================
+   DESIGN TOKENS
+   Every color, font, size and spacing value lives here.
+   Change a value once and the whole site follows.
+   ============================================================= */
+
+:root {
+  /* ---------- Colors ---------- */
+  --color-pond: #56796a;        /* lotus-pond green — main page background */
+  --color-pond-deep: #2c4438;   /* jungle green — CTA panel, footer text */
+  --color-pond-soft: #7f9d8f;   /* lighter green — panel behind social links */
+  --color-sandstone: #fbf8f2;   /* card + footer background */
+  --color-ink: #1d2521;         /* main text on light backgrounds */
+  --color-ink-muted: #56605a;   /* secondary text */
+  --color-saffron: #d98a1f;     /* monk-robe saffron — main buttons */
+  --color-saffron-dark: #b06d12;
+  --color-white: #ffffff;
+  --color-line: #ddd6c8;        /* thin borders on light backgrounds */
+
+  /* ---------- Fonts ---------- */
+  --font-display: "Marcellus", "Times New Roman", serif;   /* titles */
+  --font-body: "Kantumruy Pro", system-ui, sans-serif;     /* body text (Latin + Khmer) */
+  --font-khmer-display: "Moul", serif;                      /* Khmer logo */
+
+  /* ---------- Type scale (ratio ≈ 1.25) ---------- */
+  --text-xs: 0.8rem;
+  --text-sm: 0.9rem;
+  --text-base: 1rem;
+  --text-md: 1.25rem;
+  --text-lg: 1.56rem;
+  --text-xl: 1.95rem;
+  --text-hero: clamp(2.6rem, 7vw, 5.4rem);
+
+  /* ---------- Spacing ---------- */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+  --space-8: 4.5rem;
+
+  /* ---------- Layout ---------- */
+  --page-width: 68rem;
+  --radius-sm: 4px;
+  --radius-pill: 999px;
+
+  /* ---------- Effects ---------- */
+  --shadow-card: 0 18px 40px -24px rgb(20 35 28 / 0.55);
+  --focus-ring: 0 0 0 3px var(--color-white), 0 0 0 5px var(--color-saffron);
+}

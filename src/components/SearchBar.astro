@@ -1,0 +1,145 @@
+---
+/* =============================================================
+   SEARCH BAR
+   Sits in the hero. Choose Hotels or Restaurants, a province,
+   a date and the number of people, then "Search".
+   The logic is in src/scripts/search.ts — it filters the
+   "Stay & eat" lists further down the page and scrolls there.
+   ============================================================= */
+import Icon from "./Icon.astro";
+import { provinces } from "@/data/places";
+
+// Today's date in YYYY-MM-DD so the date picker can't go into the past.
+const today = new Date().toISOString().slice(0, 10);
+---
+
+<form id="search" class="search" data-search-form>
+  <!-- ---------- Tabs: Hotels / Restaurants ---------- -->
+  <fieldset class="search__tabs">
+    <legend class="visually-hidden">What are you looking for?</legend>
+    <label class="search__tab">
+      <input type="radio" name="kind" value="stay" checked />
+      <Icon name="bed" size={18} /> Hotels
+    </label>
+    <label class="search__tab">
+      <input type="radio" name="kind" value="eat" />
+      <Icon name="bowl" size={18} /> Restaurants
+    </label>
+  </fieldset>
+
+  <!-- ---------- Fields ---------- -->
+  <div class="search__fields">
+    <label class="search__field">
+      <span class="search__label"><Icon name="pin" size={16} /> Where</span>
+      <select name="province">
+        <option value="">All of Cambodia</option>
+        {provinces.map((p) => <option value={p}>{p}</option>)}
+      </select>
+    </label>
+
+    <label class="search__field">
+      <span class="search__label"><Icon name="calendar" size={16} /> When</span>
+      <input type="date" name="date" min={today} value={today} />
+    </label>
+
+    <label class="search__field search__field--small">
+      <span class="search__label"><Icon name="users" size={16} /> People</span>
+      <input type="number" name="people" min="1" max="20" value="2" />
+    </label>
+
+    <button class="button button--primary search__submit" type="submit">
+      <Icon name="search" size={18} /> Search
+    </button>
+  </div>
+</form>
+
+<style>
+  /* ---------- Wrapper ---------- */
+  .search {
+    max-width: 52rem;
+    margin-inline: auto;
+    text-align: left;
+    color: var(--color-ink);
+  }
+
+  /* ---------- Tabs ---------- */
+  .search__tabs {
+    display: flex;
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .search__tab {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-4);
+    background: rgb(20 35 28 / 0.55);
+    color: var(--color-white);
+    border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+    font-size: var(--text-sm);
+    font-weight: 500;
+    cursor: pointer;
+    backdrop-filter: blur(6px);
+  }
+  .search__tab input {
+    position: absolute;
+    opacity: 0;
+  }
+  /* Selected tab turns white and joins the panel */
+  .search__tab:has(input:checked) {
+    background: var(--color-sandstone);
+    color: var(--color-ink);
+  }
+  .search__tab:has(input:focus-visible) {
+    box-shadow: var(--focus-ring);
+  }
+
+  /* ---------- Fields panel ---------- */
+  .search__fields {
+    display: grid;
+    grid-template-columns: 1.4fr 1fr 0.7fr auto;
+    gap: var(--space-3);
+    align-items: end;
+    padding: var(--space-4);
+    background: var(--color-sandstone);
+    border-radius: 0 var(--radius-sm) var(--radius-sm) var(--radius-sm);
+    box-shadow: var(--shadow-card);
+  }
+  .search__field {
+    display: grid;
+    gap: var(--space-1);
+  }
+  .search__label {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    font-size: var(--text-xs);
+    color: var(--color-ink-muted);
+  }
+  .search__field select,
+  .search__field input {
+    width: 100%;
+    height: 2.75rem; /* same height for select + inputs so labels line up */
+    padding: 0 0.6rem;
+    background: var(--color-white);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-sm);
+  }
+  .search__submit {
+    height: 2.75rem;
+    padding-inline: var(--space-5);
+  }
+
+  /* ---------- Mobile: stack fields ---------- */
+  @media (max-width: 720px) {
+    .search__fields {
+      grid-template-columns: 1fr 1fr;
+    }
+    .search__field:first-child,
+    .search__submit {
+      grid-column: 1 / -1;
+    }
+  }
+</style>

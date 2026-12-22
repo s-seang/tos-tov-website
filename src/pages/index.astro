@@ -1,0 +1,51 @@
+---
+/* =============================================================
+   HOME PAGE
+   The page is built from sections, top to bottom.
+   Each section is its own file in src/components/.
+   ============================================================= */
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import Hero from "@/components/Hero.astro";
+import FeaturedPlaces from "@/components/FeaturedPlaces.astro";
+import MorePlaces from "@/components/MorePlaces.astro";
+import StayAndEat from "@/components/StayAndEat.astro";
+import VideoCta from "@/components/VideoCta.astro";
+import Footer from "@/components/Footer.astro";
+import BookingDialog from "@/components/BookingDialog.astro";
+---
+
+<BaseLayout
+  title="Tos Tov: travel Cambodia"
+  description="Find places to visit in Cambodia and book hotels and restaurants."
+>
+  <main>
+    <!-- 1. Hero: photo, title, world map, search bar -->
+    <Hero />
+
+    <!-- 2. Three featured places (overlap the hero) -->
+    <FeaturedPlaces />
+
+    <!-- 3. "More places" carousel -->
+    <MorePlaces />
+
+    <!-- 4. Hotels + restaurants to book -->
+    <StayAndEat />
+
+    <!-- 5. Video + social links -->
+    <VideoCta />
+  </main>
+
+  <!-- 6. Footer with website address -->
+  <Footer />
+
+  <!-- Pop-up used by the "Book" buttons -->
+  <BookingDialog />
+</BaseLayout>
+
+<!-- ---------- Page scripts (TypeScript) ---------- -->
+<script>
+  import "@/scripts/search";
+  import "@/scripts/carousel";
+  import "@/scripts/booking";
+  import "@/scripts/worldMap";
+</script>

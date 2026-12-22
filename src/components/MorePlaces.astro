@@ -1,0 +1,123 @@
+---
+/* =============================================================
+   MORE PLACES (carousel)
+   A horizontal row of photo tiles that runs edge to edge,
+   like the "Lainnya" row in the reference. Scroll, swipe,
+   or use the arrow buttons (logic: src/scripts/carousel.ts).
+   Edit the tiles in src/data/places.ts → morePlaces.
+   ============================================================= */
+import Icon from "./Icon.astro";
+import { morePlaces } from "@/data/places";
+---
+
+<section class="more" aria-labelledby="more-title">
+  <!-- ---------- Title + arrows ---------- -->
+  <div class="more__head container">
+    <h2 id="more-title" class="section-title">More places</h2>
+    <div class="more__arrows">
+      <button type="button" data-carousel-prev aria-label="Previous places">
+        <Icon name="chevron-left" />
+      </button>
+      <button type="button" data-carousel-next aria-label="Next places">
+        <Icon name="chevron-right" />
+      </button>
+    </div>
+  </div>
+
+  <!-- ---------- Scrolling track ---------- -->
+  <!-- tabindex lets keyboard users focus the row and scroll it with arrow keys -->
+  <ul class="more__track" data-carousel-track tabindex="0" aria-label="More places, scroll sideways">
+
+    {
+      morePlaces.map((place) => (
+        <li class="tile">
+          <img class="tile__photo" src={place.image} alt={place.imageAlt} loading="lazy" />
+          <div class="tile__caption">
+            <h3 class="tile__name">{place.name}</h3>
+            <p class="tile__summary">{place.summary}</p>
+          </div>
+        </li>
+      ))
+    }
+  </ul>
+</section>
+
+<style>
+  .more {
+    padding-block: var(--space-8) var(--space-7);
+  }
+
+  /* ---------- Head ---------- */
+  .more__head {
+    position: relative;
+    margin-bottom: var(--space-5);
+  }
+  .more__arrows {
+    position: absolute;
+    right: 0;
+    top: 50%;
+    translate: 0 -50%;
+    display: flex;
+    gap: var(--space-2);
+  }
+  .more__arrows button {
+    display: grid;
+    place-items: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    background: transparent;
+    border: 1px solid rgb(255 255 255 / 0.6);
+    border-radius: var(--radius-pill);
+    color: var(--color-white);
+    cursor: pointer;
+  }
+  .more__arrows button:hover {
+    background: rgb(255 255 255 / 0.15);
+  }
+
+  /* ---------- Track ---------- */
+  .more__track {
+    display: flex;
+    gap: var(--space-4);
+    margin: 0;
+    padding: 0 max(1.25rem, (100vw - var(--page-width)) / 2) var(--space-3);
+    list-style: none;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: max(1.25rem, (100vw - var(--page-width)) / 2);
+    scrollbar-width: none;
+  }
+  .more__track::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* ---------- Tile ---------- */
+  .tile {
+    flex: 0 0 clamp(14rem, 28vw, 20rem);
+    scroll-snap-align: start;
+    background: var(--color-sandstone);
+  }
+  .tile__photo {
+    width: 100%;
+    aspect-ratio: 3 / 2;
+    object-fit: cover;
+  }
+  .tile__caption {
+    padding: var(--space-3) var(--space-4) var(--space-4);
+    text-align: center;
+  }
+  .tile__name {
+    font-size: var(--text-base);
+    font-weight: 600;
+  }
+  .tile__summary {
+    font-size: var(--text-xs);
+    color: var(--color-ink-muted);
+  }
+
+  @media (max-width: 640px) {
+    .more__arrows {
+      display: none; /* swipe instead */
+    }
+  }
+</style>

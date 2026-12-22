@@ -1,0 +1,113 @@
+---
+/* =============================================================
+   WORLD MAP (the SVG itself)
+   - Every country is a <path> with data-id + data-name.
+   - Countries that have a guide get the class "country--guide"
+     and a saffron dot (marker) on their main sight.
+   Hover/click behaviour lives in src/scripts/worldMap.ts.
+   ============================================================= */
+import { getCountryShapes, projectPoint, MAP_WIDTH, MAP_HEIGHT } from "@/lib/worldMap";
+import { countries, countriesById } from "@/data/countries";
+
+const shapes = getCountryShapes();
+---
+
+<svg
+  class="map"
+  viewBox={`0 0 ${MAP_WIDTH} ${MAP_HEIGHT}`}
+  role="group"
+  aria-label="World map. Countries with a dot have a travel guide."
+  data-world-map
+>
+  <!-- ---------- Country shapes ---------- -->
+  <g class="map__countries">
+    {
+      shapes.map((shape) => (
+        <path
+          class:list={["country", { "country--guide": countriesById.has(shape.id) }]}
+          d={shape.d}
+          data-id={shape.id}
+          data-name={countriesById.get(shape.id)?.name ?? shape.name}
+        />
+      ))
+    }
+  </g>
+
+  <!-- ---------- Guide markers (keyboard accessible) ---------- -->
+  <g class="map__markers">
+    {
+      countries.map((country) => {
+        const [x, y] = projectPoint(country.marker);
+        return (
+          <g
+            class="marker"
+            transform={`translate(${x} ${y})`}
+            data-id={country.id}
+            data-name={country.name}
+            role="button"
+            tabindex="0"
+            aria-label={`${country.name}: open guide`}
+          >
+            <circle class="marker__pulse" r="9" />
+            <circle class="marker__dot" r="4.5" />
+          </g>
+        );
+      })
+    }
+  </g>
+</svg>
+
+<style>
+  .map {
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+  }
+
+  /* ---------- Countries ---------- */
+  .country {
+    fill: rgb(251 248 242 / 0.22);
+    stroke: rgb(255 255 255 / 0.35);
+    stroke-width: 0.5;
+    transition: fill 0.15s ease;
+  }
+  .country:hover {
+    fill: rgb(251 248 242 / 0.4);
+  }
+  /* Countries with a guide are brighter and clickable */
+  .country--guide {
+    fill: rgb(251 248 242 / 0.62);
+    cursor: pointer;
+  }
+  .country--guide:hover,
+  .country.is-selected {
+    fill: var(--color-saffron);
+  }
+
+  /* ---------- Markers ---------- */
+  .marker {
+    cursor: pointer;
+    outline: none;
+  }
+  .marker__dot {
+    fill: var(--color-saffron);
+    stroke: var(--color-white);
+    stroke-width: 1.5;
+  }
+  .marker__pulse {
+    fill: none;
+    stroke: var(--color-white);
+    stroke-width: 1.5;
+    opacity: 0;
+  }
+  /* Hover / keyboard focus / selected: show a white ring */
+  .marker:hover .marker__pulse,
+  .marker:focus-visible .marker__pulse,
+  .marker.is-selected .marker__pulse {
+    opacity: 1;
+  }
+  .marker:focus-visible .marker__dot {
+    stroke: var(--color-ink);
+  }
+</style>

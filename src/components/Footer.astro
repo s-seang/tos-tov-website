@@ -1,0 +1,63 @@
+---
+/* =============================================================
+   FOOTER
+   White band with the website address (like the reference)
+   and a fold-out list of photo credits.
+   ============================================================= */
+import { photoCredits, site } from "@/data/site";
+
+const year = new Date().getFullYear();
+---
+
+<footer class="footer">
+  <!-- ---------- Website address ---------- -->
+  <p class="footer__domain">{site.domain}</p>
+
+  <!-- ---------- Small print + credits ---------- -->
+  <div class="footer__small container">
+    <p>© {year} {site.name}. Listings shown are samples.</p>
+    <details>
+      <summary>Photo credits</summary>
+      <ul>
+        {
+          photoCredits.map((c) => (
+            <li>
+              <a href={c.source} target="_blank" rel="noopener">{c.image}</a>: {c.author}, {c.license}
+            </li>
+          ))
+        }
+      </ul>
+    </details>
+  </div>
+</footer>
+
+<style>
+  .footer {
+    padding-block: var(--space-7) var(--space-5);
+    background: var(--color-sandstone);
+    text-align: center;
+  }
+  .footer__domain {
+    font-size: var(--text-md);
+    color: var(--color-ink);
+  }
+
+  /* ---------- Small print ---------- */
+  .footer__small {
+    margin-top: var(--space-6);
+    font-size: var(--text-xs);
+    color: var(--color-ink-muted);
+  }
+  .footer__small summary {
+    margin-top: var(--space-2);
+    cursor: pointer;
+  }
+  .footer__small ul {
+    max-width: 40rem;
+    margin: var(--space-3) auto 0;
+    padding: 0;
+    list-style: none;
+    columns: 2;
+    text-align: left;
+  }
+</style>

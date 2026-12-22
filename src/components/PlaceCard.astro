@@ -1,0 +1,90 @@
+---
+/* =============================================================
+   PLACE CARD
+   One white card: title → photo → description → button.
+   Used 3 times by FeaturedPlaces.astro.
+   The button has data-find-province, which search.ts uses to
+   show hotels and restaurants in that province.
+   ============================================================= */
+import type { Place } from "@/types";
+
+interface Props {
+  place: Place;
+}
+
+const { place } = Astro.props;
+---
+
+<article class="card">
+  <!-- ---------- Title ---------- -->
+  <header class="card__head">
+    <h3 class="card__title">{place.name}</h3>
+    <p class="card__province">{place.province}</p>
+  </header>
+
+  <!-- ---------- Photo ---------- -->
+  <img class="card__photo" src={place.image} alt={place.imageAlt} loading="lazy" />
+
+  <!-- ---------- Text + action ---------- -->
+  <div class="card__body">
+    <p class="card__summary">{place.summary}</p>
+    <button
+      class="button button--outline"
+      type="button"
+      data-find-province={place.province}
+    >
+      Hotels in {place.province}
+    </button>
+  </div>
+</article>
+
+<style>
+  .card {
+    display: flex;
+    flex-direction: column;
+    background: var(--color-sandstone);
+    box-shadow: var(--shadow-card);
+  }
+
+  /* ---------- Title area (tall, like the reference) ---------- */
+  .card__head {
+    min-height: 8rem; /* room for a 2-line title so photos line up */
+    padding: var(--space-5) var(--space-5) var(--space-4);
+  }
+  .card__title {
+    font-family: var(--font-display);
+    font-weight: 400;
+    font-size: var(--text-lg);
+    line-height: 1.15;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+  .card__province {
+    margin-top: var(--space-2);
+    font-size: var(--text-sm);
+    color: var(--color-ink-muted);
+  }
+
+  /* ---------- Photo ---------- */
+  .card__photo {
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+  }
+
+  /* ---------- Body ---------- */
+  .card__body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-5);
+    padding: var(--space-5);
+    text-align: center;
+  }
+  .card__summary {
+    flex: 1;
+    font-size: var(--text-sm);
+    line-height: 1.6;
+  }
+</style>

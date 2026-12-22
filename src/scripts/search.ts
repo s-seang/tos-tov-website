@@ -1,0 +1,86 @@
+/* =============================================================
+   SEARCH (filters the "Stay & eat" lists)
+   Triggered by:
+   1. Submitting the search bar in the hero
+   2. Clicking "Hotels in …" on a featured card
+   ============================================================= */
+import type { BookingKind } from "@/types";
+
+/* ---------- Grab the elements we need ---------- */
+const form = document.querySelector<HTMLFormElement>("[data-search-form]");
+const section = document.querySelector<HTMLElement>("#stay-eat");
+const status = document.querySelector<HTMLElement>("[data-filter-status]");
+const statusText = document.querySelector<HTMLElement>("[data-filter-text]");
+const clearButton = document.querySelector<HTMLButtonElement>("[data-filter-clear]");
+
+/* ---------- Show only listings in one province ("" = all) ---------- */
+function filterByProvince(province: string): void {
+  const groups = document.querySelectorAll<HTMLElement>("[data-group]");
+
+  groups.forEach((group) => {
+    const rows = group.querySelectorAll<HTMLElement>("[data-province]");
+    let visible = 0;
+
+    rows.forEach((row) => {
+      const match = province === "" || row.dataset.province === province;
+      row.hidden = !match;
+      if (match) visible++;
+    });
+
+    // Show the "nothing here" message when a list is empty
+    const empty = group.querySelector<HTMLElement>("[data-empty]");
+    if (empty) empty.hidden = visible > 0;
+  });
+
+  // Status line above the lists
+  if (status && statusText) {
+    status.hidden = province === "";
+    statusText.textContent = `Showing places in ${province}.`;
+  }
+}
+
+/* ---------- Scroll to the section and put the chosen list first ---------- */
+function showResults(kind: BookingKind): void {
+  // Move the chosen list (Hotels or Restaurants) to the top of the column
+  const chosen = document.querySelector<HTMLElement>(`[data-group="${kind}"]`);
+  const lists = chosen?.parentElement;
+  const firstGroup = lists?.querySelector("[data-group]");
+  if (chosen && firstGroup && chosen !== firstGroup) {
+    lists?.insertBefore(chosen, firstGroup);
+  }
+
+  // Scroll to the section top so the "Showing places in …" line is visible
+  section?.scrollIntoView({ block: "start" });
+}
+
+/* ---------- 1. Search bar submit ---------- */
+form?.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const data = new FormData(form);
+  const province = String(data.get("province") ?? "");
+  const kind = (data.get("kind") as BookingKind | null) ?? "stay";
+
+  filterByProvince(province);
+  showResults(kind);
+});
+
+/* ---------- 2. "Hotels in …" buttons on the featured cards ---------- */
+document.querySelectorAll<HTMLButtonElement>("[data-find-province]").forEach((button) => {
+  button.addEventListener("click", () => {
+    const province = button.dataset.findProvince ?? "";
+
+    // Keep the search bar in sync so the user sees what was searched
+    const select = form?.querySelector<HTMLSelectElement>('select[name="province"]');
+    if (select) select.value = province;
+
+    filterByProvince(province);
+    showResults("stay");
+  });
+});
+
+/* ---------- "Show all of Cambodia" ---------- */
+clearButton?.addEventListener("click", () => {
+  const select = form?.querySelector<HTMLSelectElement>('select[name="province"]');
+  if (select) select.value = "";
+  filterByProvince("");
+});
