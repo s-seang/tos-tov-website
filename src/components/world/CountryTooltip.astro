@@ -2,13 +2,13 @@
 /* =============================================================
    COUNTRY TOOLTIP (hover card)
    Pops up just above the cursor when hovering a country.
-   One card is reused for every country; worldMap.ts fills in
+   One card is reused for every country; scripts/world/tooltip.ts fills in
    the photo, name and line, and moves it to the cursor.
    ============================================================= */
 ---
 
 <div class="tooltip" data-map-tooltip hidden aria-hidden="true">
-  <!-- src is set by worldMap.ts; hidden until a country with a photo is hovered -->
+  <!-- src is set by scripts/world/tooltip.ts; hidden until a country with a photo is hovered -->
   <img class="tooltip__photo" data-tooltip-photo alt="" hidden />
   <div class="tooltip__text">
     <p class="tooltip__name" data-tooltip-name></p>

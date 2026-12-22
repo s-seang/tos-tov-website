@@ -52,6 +52,12 @@ select {
 }
 
 /* ---------- 2. Accessibility ---------- */
+/* The hidden attribute must always hide, even on elements styled
+   with display: flex/grid (e.g. .button). */
+[hidden] {
+  display: none !important;
+}
+
 :focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);

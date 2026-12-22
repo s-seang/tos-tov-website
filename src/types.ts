@@ -24,6 +24,8 @@ export interface Country {
   name: string;
   image: string;
   imageAlt: string;
+  /** Large photo that fills the hero background when the country is clicked. */
+  backdrop: string;
   /** One short line shown in the hover card. */
   tagline: string;
   summary: string;
@@ -31,8 +33,17 @@ export interface Country {
   language: string;
   currency: string;
   bestTime: string;
-  /** Top places, shown as a short list in the details panel. */
-  highlights: string[];
+  /** Places drawn as dots on the country card. */
+  places: CountryPlace[];
+}
+
+/** One place on a country card. */
+export interface CountryPlace {
+  name: string;
+  /** "icon" = famous sight, "gem" = hidden gem. Used by the card filters. */
+  kind: "icon" | "gem";
+  /** [longitude, latitude] */
+  at: [number, number];
 }
 
 /** What a booking is for: a hotel room ("stay") or a restaurant table ("eat"). */

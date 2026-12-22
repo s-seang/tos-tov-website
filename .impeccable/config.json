@@ -11,6 +11,15 @@
         ],
         "createdAt": "2026-12-22T08:14:18.721Z",
         "reason": "Claude triage: tooltip <img> is hidden until worldMap.ts sets src on hover; never rendered without a src"
+      },
+      {
+        "rule": "broken-image",
+        "value": "*",
+        "files": [
+          "src/components/Hero.astro"
+        ],
+        "createdAt": "2026-12-22T08:33:40.788Z",
+        "reason": "Claude triage: hero country-photo <img> is hidden until worldMap.ts sets src on click"
       }
     ]
   }

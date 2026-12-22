@@ -16,6 +16,8 @@
   --color-saffron-dark: #b06d12;
   --color-white: #ffffff;
   --color-line: #ddd6c8;        /* thin borders on light backgrounds */
+  --color-jade: #8fc9a9;        /* light jade — "hidden gem" dots */
+  --color-card-dark: rgb(29 44 37 / 0.84); /* country card (see-through jungle green) */
 
   /* ---------- Fonts ---------- */
   --font-display: "Marcellus", "Times New Roman", serif;   /* titles */
@@ -44,6 +46,7 @@
   /* ---------- Layout ---------- */
   --page-width: 68rem;
   --radius-sm: 4px;
+  --radius-lg: 14px;            /* large floating cards (country card) */
   --radius-pill: 999px;
 
   /* ---------- Effects ---------- */

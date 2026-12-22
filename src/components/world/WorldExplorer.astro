@@ -1,63 +1,70 @@
 ---
 /* =============================================================
-   WORLD EXPLORER (map + hover card + details panel)
-   Closed:  the map sits in the middle.
-   Open:    the map slides to the left and the details panel
-            for the clicked country appears on the right.
+   WORLD EXPLORER (world map + hover card + country card)
+   Closed:  the world map sits in the middle.
+   Open:    the map slides to the left and the country card
+            appears on the right; the hero background changes
+            to the country's photo.
    The open/close switch is the class "is-open" on .explorer,
-   toggled by src/scripts/worldMap.ts.
+   toggled by src/scripts/world/index.ts.
+   To close: "← World map", click anywhere outside the card, or Esc.
    ============================================================= */
 import WorldMap from "./WorldMap.astro";
 import CountryTooltip from "./CountryTooltip.astro";
-import CountryPanel from "./CountryPanel.astro";
-import Icon from "@/components/Icon.astro";
+import CountryCard from "./CountryCard.astro";
 import { countries } from "@/data/countries";
+import { projectPoint } from "@/lib/worldMap";
 
-// Small data set the hover card needs, passed to the browser as JSON.
-const tooltipData = Object.fromEntries(
-  countries.map((c) => [c.id, { image: c.image, tagline: c.tagline }]),
+// Everything the browser scripts need per country, sent as JSON.
+// Place positions are converted to map x/y here, at build time.
+const countryData = Object.fromEntries(
+  countries.map((c) => [
+    c.id,
+    {
+      name: c.name,
+      image: c.image,
+      tagline: c.tagline,
+      backdrop: c.backdrop,
+      summary: c.summary,
+      capital: c.capital,
+      language: c.language,
+      currency: c.currency,
+      bestTime: c.bestTime,
+      places: c.places.map((p) => ({ name: p.name, kind: p.kind, xy: projectPoint(p.at) })),
+    },
+  ]),
 );
 ---
 
 <div class="explorer" data-explorer>
-  <!-- ---------- Left (or centre): the map ---------- -->
+  <!-- ---------- Left (or centre): the world map ---------- -->
   <div class="explorer__map">
     <WorldMap />
     <CountryTooltip />
-    <p class="explorer__hint">Hover a country to preview it. Click a dot to open its guide.</p>
+    <p class="explorer__hint">
+      Hover a country to preview it. Click a dot to open its guide, click anywhere else to close.
+    </p>
   </div>
 
-  <!-- ---------- Right: details panel ---------- -->
+  <!-- ---------- Right: the country card ---------- -->
   <aside class="explorer__side" aria-label="Country details" data-explorer-side>
-    <!-- Fixed-width inner box: keeps the panel's height steady while the column animates -->
-    <div class="explorer__side-inner">
-      <button type="button" class="explorer__close" data-explorer-close aria-label="Close country details">
-        <Icon name="close" />
-      </button>
-
-      <!-- One panel per country with a guide -->
-      {countries.map((country) => <CountryPanel country={country} />)}
-
-      <!-- Fallback for countries without a guide -->
-      <article class="explorer__empty" data-country-panel="none" hidden>
-        <h2 class="explorer__empty-title" tabindex="-1" data-empty-name>Country</h2>
-        <p>We don't have a guide for this country yet. Start with Cambodia, where you can also book hotels and restaurants.</p>
-        <button type="button" class="button button--primary" data-open-country="116">Open the Cambodia guide</button>
-      </article>
+    <!-- Fixed-width box: keeps the card's height steady while the column animates -->
+    <div class="explorer__side-inner" data-explorer-card>
+      <CountryCard />
     </div>
   </aside>
 </div>
 
-<!-- Data for the hover card (read by worldMap.ts) -->
-<script type="application/json" data-tooltip-data set:html={JSON.stringify(tooltipData)} />
+<!-- Country data for the scripts (read by src/scripts/world/data.ts) -->
+<script type="application/json" data-country-data set:html={JSON.stringify(countryData)} />
 
 <style>
   /* ---------- Layout + slide transition ----------
      Closed: right column is 0 wide, map fills the row.
-     Open:   columns animate to 1.3fr / 1fr, so the map
-             shrinks to the left and the panel slides in. */
+     Open:   columns animate to 1fr / 1.6fr, so the map
+             shrinks to the left and the card slides in. */
   .explorer {
-    position: relative; /* the closed panel is positioned inside this box */
+    position: relative; /* the closed card is positioned inside this box */
     display: grid;
     grid-template-columns: 1fr 0fr;
     column-gap: 0;
@@ -67,7 +74,7 @@ const tooltipData = Object.fromEntries(
       column-gap 0.6s cubic-bezier(0.3, 0.7, 0.2, 1);
   }
   .explorer.is-open {
-    grid-template-columns: 1.3fr 1fr;
+    grid-template-columns: 1fr 1.6fr;
     column-gap: var(--space-6);
   }
 
@@ -82,10 +89,12 @@ const tooltipData = Object.fromEntries(
     opacity: 0.85;
     text-shadow: 0 1px 8px rgb(0 0 0 / 0.5);
   }
+  .explorer.is-open .explorer__hint {
+    opacity: 0; /* not needed while a card is open */
+  }
 
-  /* ---------- Side column ---------- */
+  /* ---------- Card column ---------- */
   .explorer__side {
-    position: relative;
     min-width: 0;
     overflow: hidden;
     opacity: 0;
@@ -97,59 +106,18 @@ const tooltipData = Object.fromEntries(
   .explorer.is-open .explorer__side {
     opacity: 1;
     transform: none;
-    transition-delay: 0.15s; /* panel follows the map */
+    transition-delay: 0.15s; /* card follows the map */
   }
-  /* Closed: take the panel out of the layout so it can't stretch the row */
+  /* Closed: take the card out of the layout so it can't stretch the row */
   .explorer:not(.is-open) .explorer__side {
     position: absolute;
     visibility: hidden;
   }
   .explorer__side-inner {
-    position: relative; /* anchor for the close button */
-    width: clamp(20rem, 36vw, 28rem);
+    width: clamp(20rem, 50vw, 40rem);
   }
 
-  .explorer__close {
-    position: absolute; /* top-right corner of the panel */
-    top: var(--space-3);
-    right: var(--space-3);
-    z-index: 2;
-    display: grid;
-    place-items: center;
-    width: 2.25rem;
-    height: 2.25rem;
-    background: var(--color-sandstone);
-    border: 0;
-    border-radius: var(--radius-pill);
-    color: var(--color-ink);
-    cursor: pointer;
-    box-shadow: var(--shadow-card);
-  }
-
-  /* ---------- "No guide yet" panel ---------- */
-  .explorer__empty {
-    display: grid;
-    gap: var(--space-4);
-    padding: var(--space-6) var(--space-5);
-    background: var(--color-sandstone);
-    color: var(--color-ink);
-    text-align: left;
-  }
-  .explorer__empty[hidden] {
-    display: none;
-  }
-  .explorer__empty-title {
-    font-family: var(--font-display);
-    font-weight: 400;
-    font-size: var(--text-xl);
-    padding-right: var(--space-7); /* room for the close button */
-    outline: none;
-  }
-  .explorer__empty .button {
-    justify-self: start;
-  }
-
-  /* ---------- Mobile: panel opens under the map ---------- */
+  /* ---------- Mobile: card opens under the map ---------- */
   @media (max-width: 860px) {
     .explorer,
     .explorer.is-open {

@@ -1,10 +1,11 @@
 ---
 /* =============================================================
    WORLD MAP (the SVG itself)
-   - Every country is a <path> with data-id + data-name.
+   - Every country is a <path> with data-id + data-name, and
+     data-box (the area the country card zooms to).
    - Countries that have a guide get the class "country--guide"
      and a saffron dot (marker) on their main sight.
-   Hover/click behaviour lives in src/scripts/worldMap.ts.
+   Hover/click behaviour lives in src/scripts/world/.
    ============================================================= */
 import { getCountryShapes, projectPoint, MAP_WIDTH, MAP_HEIGHT } from "@/lib/worldMap";
 import { countries, countriesById } from "@/data/countries";
@@ -28,6 +29,7 @@ const shapes = getCountryShapes();
           d={shape.d}
           data-id={shape.id}
           data-name={countriesById.get(shape.id)?.name ?? shape.name}
+          data-box={shape.box.join(",")}
         />
       ))
     }

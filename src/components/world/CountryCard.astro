@@ -1,0 +1,288 @@
+---
+/* =============================================================
+   COUNTRY CARD (opens on the right when a country is clicked)
+   A frosted-glass card: the country photo behind it shows
+   through, blurred.
+   ┌───────────────────────────────────────────┐
+   │ ← World map                               │
+   │ Country name                              │  1. header
+   │ one-line description                      │
+   │ ─────────────── outline map + dots ────── │  2. map
+   │ summary                                   │  3. details
+   │ capital · language · currency · best time │
+   │ Famous sights        Hidden gems          │
+   └───────────────────────────────────────────┘
+   One card is reused for every country, filled in by
+   src/scripts/world/countryCard.ts.
+   ============================================================= */
+---
+
+<article class="ccard" data-ccard aria-labelledby="ccard-name">
+  <!-- ---------- 1. Header ---------- -->
+  <header class="ccard__head">
+    <button type="button" class="ccard__back" data-ccard-back>← World map</button>
+    <h2 id="ccard-name" class="ccard__name" tabindex="-1" data-ccard-name>Country</h2>
+    <p class="ccard__tagline" data-ccard-tagline></p>
+  </header>
+
+  <!-- ---------- 2. Country outline + place dots ---------- -->
+  <div class="ccard__map">
+    <!-- The world shapes are copied in here by the script, then zoomed -->
+    <svg class="ccard__svg" data-ccard-svg aria-hidden="true"></svg>
+    <!-- Place dots (HTML on top of the SVG so the text stays sharp) -->
+    <ul class="ccard__spots" data-ccard-spots aria-hidden="true"></ul>
+    <p class="ccard__empty" data-ccard-empty hidden>No places here yet.</p>
+  </div>
+
+  <!-- ---------- 3a. Details (countries with a guide) ---------- -->
+  <div class="ccard__info" data-ccard-info>
+    <p class="ccard__summary" data-ccard-summary></p>
+
+    <dl class="ccard__facts">
+      <div><dt>Capital</dt><dd data-ccard-fact="capital"></dd></div>
+      <div><dt>Language</dt><dd data-ccard-fact="language"></dd></div>
+      <div><dt>Currency</dt><dd data-ccard-fact="currency"></dd></div>
+      <div><dt>Best time to go</dt><dd data-ccard-fact="bestTime"></dd></div>
+    </dl>
+
+    <!-- Two lists; the coloured dot next to each heading matches the map dots -->
+    <div class="ccard__lists">
+      <section>
+        <h3 class="ccard__list-title ccard__list-title--icon">Famous sights</h3>
+        <ul class="ccard__list" data-ccard-list="icon"></ul>
+      </section>
+      <section>
+        <h3 class="ccard__list-title ccard__list-title--gem">Hidden gems</h3>
+        <ul class="ccard__list" data-ccard-list="gem"></ul>
+      </section>
+    </div>
+
+    <a class="button button--primary" href="#stay-eat" data-ccard-book hidden>Find hotels in Cambodia</a>
+  </div>
+
+  <!-- ---------- 3b. Details (no guide yet) ---------- -->
+  <div class="ccard__info" data-ccard-noguide hidden>
+    <p class="ccard__summary">
+      We don't have a guide for this country yet. Start with Cambodia, where you can also book
+      hotels and restaurants.
+    </p>
+    <button type="button" class="button button--primary" data-open-country="116">Open the Cambodia guide</button>
+  </div>
+</article>
+
+<style>
+  /* ---------- Card shell: frosted glass ---------- */
+  .ccard {
+    display: grid;
+    background: rgb(20 32 26 / 0.42);
+    border: 1px solid rgb(255 255 255 / 0.22);
+    border-radius: var(--radius-lg);
+    color: var(--color-sandstone);
+    text-align: left;
+    backdrop-filter: blur(26px) saturate(140%);
+    -webkit-backdrop-filter: blur(26px) saturate(140%);
+    overflow: hidden;
+  }
+
+  /* ---------- 1. Header ---------- */
+  .ccard__head {
+    padding: var(--space-5) var(--space-6) var(--space-2);
+  }
+  .ccard__back {
+    padding: 0;
+    background: none;
+    border: 0;
+    color: rgb(251 248 242 / 0.75);
+    font-size: var(--text-sm);
+    cursor: pointer;
+  }
+  .ccard__back:hover {
+    color: var(--color-sandstone);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  .ccard__name {
+    margin-top: var(--space-4);
+    font-family: var(--font-display);
+    font-weight: 400;
+    font-size: clamp(2rem, 3.4vw, 2.8rem);
+    line-height: 1.05;
+  }
+  /* Focus is moved here by the script for screen readers; no visible ring needed */
+  .ccard__name:focus,
+  .ccard__name:focus-visible {
+    outline: none;
+    box-shadow: none;
+  }
+  .ccard__tagline {
+    margin-top: var(--space-1);
+    color: rgb(251 248 242 / 0.75);
+  }
+
+  /* ---------- 2. Map ---------- */
+  .ccard__map {
+    position: relative;
+    aspect-ratio: 2 / 1; /* countryCard.ts matches the zoom to this ratio */
+    margin-inline: var(--space-6);
+  }
+  .ccard__svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  /* Neighbouring countries: thin outlines only */
+  .ccard__svg :global(path) {
+    fill: none;
+    stroke: rgb(251 248 242 / 0.16);
+    stroke-width: 0.75;
+    vector-effect: non-scaling-stroke;
+  }
+  /* The selected country */
+  .ccard__svg :global(path.is-focus) {
+    fill: rgb(251 248 242 / 0.16);
+    stroke: var(--color-sandstone);
+    stroke-width: 1.25;
+  }
+
+  /* Place dots + labels (created by the script) */
+  .ccard__spots {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .ccard__spots :global(.spot) {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    transform: translate(-4px, -50%); /* dot centre sits on the point */
+    font-size: var(--text-xs);
+    white-space: nowrap;
+    text-shadow: 0 1px 3px rgb(0 0 0 / 0.7);
+    animation: spot-in 0.4s ease-out both;
+  }
+  .ccard__spots :global(.spot::before) {
+    content: "";
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--color-saffron);
+    box-shadow: 0 0 0 2px rgb(20 32 26 / 0.6);
+  }
+  .ccard__spots :global(.spot--gem::before) {
+    background: var(--color-jade);
+  }
+  /* Label on the left of the dot (set by the script to avoid overlaps) */
+  .ccard__spots :global(.spot--left) {
+    flex-direction: row-reverse;
+    transform: translate(calc(-100% + 4px), -50%);
+  }
+  /* No room for the label: show the dot only, name on hover */
+  .ccard__spots :global(.spot--quiet) {
+    color: transparent;
+    text-shadow: none;
+  }
+  .ccard__spots :global(.spot--quiet:hover) {
+    color: inherit;
+    text-shadow: 0 1px 3px rgb(0 0 0 / 0.7);
+  }
+
+  .ccard__empty {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    color: rgb(251 248 242 / 0.8);
+  }
+
+  /* ---------- 3. Details ---------- */
+  .ccard__info {
+    display: grid;
+    gap: var(--space-5);
+    padding: var(--space-4) var(--space-6) var(--space-6);
+  }
+  .ccard__summary {
+    max-width: 38rem;
+    line-height: 1.6;
+  }
+
+  /* Facts: 4 across, thin line above */
+  .ccard__facts {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: var(--space-4);
+    margin: 0;
+    padding-top: var(--space-4);
+    border-top: 1px solid rgb(251 248 242 / 0.2);
+  }
+  .ccard__facts dt {
+    font-size: var(--text-xs);
+    color: rgb(251 248 242 / 0.65);
+  }
+  .ccard__facts dd {
+    margin: var(--space-1) 0 0;
+    font-size: var(--text-sm);
+  }
+
+  /* Famous sights / Hidden gems */
+  .ccard__lists {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-5);
+  }
+  .ccard__list-title {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin-bottom: var(--space-2);
+    font-size: var(--text-sm);
+    font-weight: 600;
+  }
+  .ccard__list-title::before {
+    content: "";
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--color-saffron);
+  }
+  .ccard__list-title--gem::before {
+    background: var(--color-jade);
+  }
+  .ccard__list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--text-sm);
+    line-height: 1.8;
+    color: rgb(251 248 242 / 0.85);
+  }
+  .ccard .button {
+    justify-self: start;
+  }
+
+  /* Dots fade in one after another (delay set per dot by the script) */
+  @keyframes spot-in {
+    from {
+      opacity: 0;
+    }
+  }
+
+  /* ---------- Small screens ---------- */
+  @media (max-width: 640px) {
+    .ccard__head,
+    .ccard__info {
+      padding-inline: var(--space-5);
+    }
+    .ccard__map {
+      margin-inline: var(--space-5);
+      aspect-ratio: 4 / 3;
+    }
+    .ccard__facts {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+</style>

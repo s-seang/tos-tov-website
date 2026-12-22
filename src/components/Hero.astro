@@ -22,6 +22,12 @@ import { site } from "@/data/site";
     fetchpriority="high"
   />
 
+  <!-- ---------- Country photo layer ----------
+       Empty at first. When a country is clicked on the map,
+       scripts/world/backdrop.ts puts its photo here; it fades in on top of
+       Angkor Wat while zooming out. -->
+  <img class="hero__country-photo" data-hero-backdrop alt="" hidden />
+
   <!-- ---------- Title, world map, search ---------- -->
   <div class="hero__content container">
     <h1 id="hero-title" class="hero__title">{site.heroTitle}</h1>
@@ -58,6 +64,25 @@ import { site } from "@/data/site";
     object-position: center 40%;
     z-index: -2;
   }
+  /* ---------- Country photo: fades in + zooms out on top ---------- */
+  .hero__country-photo {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    z-index: -2; /* same level as the main photo, later in the HTML = on top */
+    opacity: 0;
+    transform: scale(1.15);
+    transition:
+      opacity 0.7s ease,
+      transform 1.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  .hero__country-photo.is-visible {
+    opacity: 1;
+    transform: scale(1);
+  }
+
   .hero::after {
     content: "";
     position: absolute;
