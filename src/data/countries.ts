@@ -9,8 +9,9 @@
    `marker` is [longitude, latitude] for the dot drawn on the map.
    `image` is the small photo (hover card + panel);
    `backdrop` is the large photo used as the hero background.
-   `places` are dots on the country card: "icon" = famous sight,
-   "gem" = hidden gem. `at` is [longitude, latitude].
+   `places` are dots shown when the map zooms in on the country:
+   "icon" = famous sight, "gem" = hidden gem. `at` is [longitude, latitude].
+   `image` (optional) is the photo shown when the place is hovered/tapped.
    ============================================================= */
 import type { Country } from "@/types";
 
@@ -31,12 +32,12 @@ export const countries: Country[] = [
     currency: "Riel (US dollars widely accepted)",
     bestTime: "November to March",
     places: [
-      { name: "Angkor Wat", kind: "icon", at: [103.87, 13.41] },
-      { name: "Royal Palace", kind: "icon", at: [104.93, 11.56] },
-      { name: "Koh Rong Sanloem", kind: "gem", at: [103.3, 10.58] },
-      { name: "Bokor Mountain", kind: "gem", at: [104.02, 10.62] },
-      { name: "Bamboo Train", kind: "gem", at: [103.2, 13.1] },
-      { name: "Bou Sra Waterfall", kind: "gem", at: [107.42, 12.78] },
+      { name: "Angkor Wat", kind: "icon", image: "/images/angkor-wat.jpg", at: [103.87, 13.41] },
+      { name: "Royal Palace", kind: "icon", image: "/images/royal-palace.jpg", at: [104.93, 11.56] },
+      { name: "Koh Rong Sanloem", kind: "gem", image: "/images/koh-rong-sanloem.jpg", at: [103.3, 10.58] },
+      { name: "Bokor Mountain", kind: "gem", image: "/images/bokor.jpg", at: [104.02, 10.62] },
+      { name: "Bamboo Train", kind: "gem", image: "/images/bamboo-train.jpg", at: [103.2, 13.1] },
+      { name: "Bou Sra Waterfall", kind: "gem", image: "/images/bou-sra.jpg", at: [107.42, 12.78] },
     ],
   },
   {
@@ -54,7 +55,7 @@ export const countries: Country[] = [
     currency: "Baht",
     bestTime: "November to March",
     places: [
-      { name: "Wat Arun", kind: "icon", at: [100.49, 13.74] },
+      { name: "Wat Arun", kind: "icon", image: "/images/countries/thailand.jpg", at: [100.49, 13.74] },
       { name: "Chiang Mai", kind: "icon", at: [98.99, 18.79] },
       { name: "Krabi", kind: "icon", at: [98.91, 8.09] },
       { name: "Pai", kind: "gem", at: [98.44, 19.36] },
@@ -77,7 +78,7 @@ export const countries: Country[] = [
     currency: "Dong",
     bestTime: "February to April",
     places: [
-      { name: "Ha Long Bay", kind: "icon", at: [107.08, 20.91] },
+      { name: "Ha Long Bay", kind: "icon", image: "/images/countries/vietnam.jpg", at: [107.08, 20.91] },
       { name: "Hoi An", kind: "icon", at: [108.33, 15.88] },
       { name: "Mekong Delta", kind: "icon", at: [105.78, 10.03] },
       { name: "Ha Giang", kind: "gem", at: [104.98, 22.82] },
@@ -99,7 +100,7 @@ export const countries: Country[] = [
     currency: "Kip",
     bestTime: "November to March",
     places: [
-      { name: "Luang Prabang", kind: "icon", at: [102.14, 19.89] },
+      { name: "Luang Prabang", kind: "icon", image: "/images/countries/laos.jpg", at: [102.14, 19.89] },
       { name: "Vang Vieng", kind: "icon", at: [102.45, 18.92] },
       { name: "Plain of Jars", kind: "gem", at: [103.15, 19.43] },
       { name: "4,000 Islands", kind: "gem", at: [105.92, 14.0] },
@@ -122,7 +123,7 @@ export const countries: Country[] = [
     places: [
       { name: "Tokyo", kind: "icon", at: [139.69, 35.69] },
       { name: "Kyoto", kind: "icon", at: [135.77, 35.01] },
-      { name: "Mount Fuji", kind: "icon", at: [138.73, 35.36] },
+      { name: "Mount Fuji", kind: "icon", image: "/images/countries/japan.jpg", at: [138.73, 35.36] },
       { name: "Shirakawa-go", kind: "gem", at: [136.91, 36.26] },
       { name: "Yakushima", kind: "gem", at: [130.53, 30.34] },
     ],
@@ -142,7 +143,7 @@ export const countries: Country[] = [
     currency: "Indian rupee",
     bestTime: "October to March",
     places: [
-      { name: "Taj Mahal", kind: "icon", at: [78.04, 27.17] },
+      { name: "Taj Mahal", kind: "icon", image: "/images/countries/india.jpg", at: [78.04, 27.17] },
       { name: "Jaipur", kind: "icon", at: [75.79, 26.91] },
       { name: "Kerala backwaters", kind: "icon", at: [76.34, 9.5] },
       { name: "Hampi", kind: "gem", at: [76.46, 15.33] },
@@ -166,7 +167,7 @@ export const countries: Country[] = [
     currency: "Euro",
     bestTime: "April to June, September to October",
     places: [
-      { name: "Eiffel Tower", kind: "icon", at: [2.29, 48.86] },
+      { name: "Eiffel Tower", kind: "icon", image: "/images/countries/france.jpg", at: [2.29, 48.86] },
       { name: "Mont-Saint-Michel", kind: "icon", at: [-1.51, 48.64] },
       { name: "Nice", kind: "icon", at: [7.26, 43.7] },
       { name: "Loire Valley", kind: "gem", at: [1.52, 47.62] },
@@ -188,7 +189,7 @@ export const countries: Country[] = [
     currency: "Euro",
     bestTime: "April to June, September to October",
     places: [
-      { name: "Colosseum", kind: "icon", at: [12.49, 41.89] },
+      { name: "Colosseum", kind: "icon", image: "/images/countries/italy.jpg", at: [12.49, 41.89] },
       { name: "Venice", kind: "icon", at: [12.33, 45.44] },
       { name: "Amalfi Coast", kind: "icon", at: [14.6, 40.63] },
       { name: "Matera", kind: "gem", at: [16.6, 40.67] },
@@ -212,7 +213,7 @@ export const countries: Country[] = [
     currency: "Egyptian pound",
     bestTime: "October to April",
     places: [
-      { name: "Pyramids of Giza", kind: "icon", at: [31.13, 29.98] },
+      { name: "Pyramids of Giza", kind: "icon", image: "/images/countries/egypt.jpg", at: [31.13, 29.98] },
       { name: "Luxor", kind: "icon", at: [32.64, 25.69] },
       { name: "Abu Simbel", kind: "icon", at: [31.63, 22.34] },
       { name: "Siwa Oasis", kind: "gem", at: [25.52, 29.2] },
@@ -236,7 +237,7 @@ export const countries: Country[] = [
     currency: "US dollar",
     bestTime: "April to June, September to October",
     places: [
-      { name: "Grand Canyon", kind: "icon", at: [-112.11, 36.1] },
+      { name: "Grand Canyon", kind: "icon", image: "/images/countries/usa.jpg", at: [-112.11, 36.1] },
       { name: "New York City", kind: "icon", at: [-74.0, 40.71] },
       { name: "Yosemite", kind: "icon", at: [-119.54, 37.87] },
       { name: "Olympic National Park", kind: "gem", at: [-123.6, 47.8] },
@@ -258,7 +259,7 @@ export const countries: Country[] = [
     currency: "Brazilian real",
     bestTime: "December to March",
     places: [
-      { name: "Christ the Redeemer", kind: "icon", at: [-43.21, -22.95] },
+      { name: "Christ the Redeemer", kind: "icon", image: "/images/countries/brazil.jpg", at: [-43.21, -22.95] },
       { name: "Iguaçu Falls", kind: "icon", at: [-54.44, -25.69] },
       { name: "Amazon (Manaus)", kind: "icon", at: [-60.02, -3.12] },
       { name: "Lençóis Maranhenses", kind: "gem", at: [-43.12, -2.49] },
@@ -280,7 +281,7 @@ export const countries: Country[] = [
     currency: "Sol",
     bestTime: "May to September",
     places: [
-      { name: "Machu Picchu", kind: "icon", at: [-72.55, -13.16] },
+      { name: "Machu Picchu", kind: "icon", image: "/images/countries/peru.jpg", at: [-72.55, -13.16] },
       { name: "Lake Titicaca", kind: "icon", at: [-69.6, -15.8] },
       { name: "Colca Canyon", kind: "gem", at: [-71.9, -15.6] },
       { name: "Huacachina", kind: "gem", at: [-75.76, -14.09] },
@@ -303,7 +304,7 @@ export const countries: Country[] = [
     currency: "Australian dollar",
     bestTime: "September to November, March to May",
     places: [
-      { name: "Sydney Opera House", kind: "icon", at: [151.21, -33.86] },
+      { name: "Sydney Opera House", kind: "icon", image: "/images/countries/australia.jpg", at: [151.21, -33.86] },
       { name: "Great Barrier Reef", kind: "icon", at: [145.77, -16.92] },
       { name: "Uluru", kind: "icon", at: [131.04, -25.34] },
       { name: "Kangaroo Island", kind: "gem", at: [137.2, -35.8] },

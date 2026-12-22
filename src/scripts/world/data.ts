@@ -3,10 +3,12 @@
    Reads the country JSON that WorldExplorer.astro puts in the page.
    ============================================================= */
 
-/** A place dot on the country card (x/y already in map units). */
+/** A place dot on the zoomed-in map (x/y already in map units). */
 export interface PlaceInfo {
   name: string;
   kind: "icon" | "gem";
+  /** Photo shown when the place is hovered / tapped (optional). */
+  image?: string;
   xy: [number, number];
 }
 
@@ -16,11 +18,6 @@ export interface CountryInfo {
   image: string;
   tagline: string;
   backdrop: string;
-  summary: string;
-  capital: string;
-  language: string;
-  currency: string;
-  bestTime: string;
   places: PlaceInfo[];
 }
 

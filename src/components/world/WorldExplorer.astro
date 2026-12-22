@@ -1,17 +1,16 @@
 ---
 /* =============================================================
-   WORLD EXPLORER (world map + hover card + country card)
-   Closed:  the world map sits in the middle.
-   Open:    the map slides to the left and the country card
-            appears on the right; the hero background changes
-            to the country's photo.
-   The open/close switch is the class "is-open" on .explorer,
-   toggled by src/scripts/world/index.ts.
-   To close: "← World map", click anywhere outside the card, or Esc.
+   WORLD EXPLORER (world map + hover card + zoom-in places)
+   Closed:  the whole world map.
+   Open:    the map zooms in on the clicked country, its places
+            appear as dots, and hovering / tapping a place shows
+            its photo. The hero background changes to the
+            country's photo.
+   Behaviour: src/scripts/world/ (start with index.ts).
+   To close: "← World map", click the sea or outside the map, or Esc.
    ============================================================= */
 import WorldMap from "./WorldMap.astro";
 import CountryTooltip from "./CountryTooltip.astro";
-import CountryCard from "./CountryCard.astro";
 import { countries } from "@/data/countries";
 import { projectPoint } from "@/lib/worldMap";
 
@@ -25,114 +24,257 @@ const countryData = Object.fromEntries(
       image: c.image,
       tagline: c.tagline,
       backdrop: c.backdrop,
-      summary: c.summary,
-      capital: c.capital,
-      language: c.language,
-      currency: c.currency,
-      bestTime: c.bestTime,
-      places: c.places.map((p) => ({ name: p.name, kind: p.kind, xy: projectPoint(p.at) })),
+      places: c.places.map((p) => ({ name: p.name, kind: p.kind, image: p.image, xy: projectPoint(p.at) })),
     },
   ]),
 );
 ---
 
 <div class="explorer" data-explorer>
-  <!-- ---------- Left (or centre): the world map ---------- -->
   <div class="explorer__map">
-    <WorldMap />
+    <!-- ---------- The map box (zooms in place) ---------- -->
+    <div class="explorer__frame" data-map-frame>
+      <WorldMap />
+
+      <!-- Country name + back button, shown while zoomed in -->
+      <div class="zoom-head" data-zoom-head data-zoom-ui hidden>
+        <button type="button" class="zoom-head__back" data-zoom-back>← World map</button>
+        <h2 class="zoom-head__name" tabindex="-1" data-zoom-name>Country</h2>
+        <p class="zoom-head__tagline" data-zoom-tagline></p>
+      </div>
+
+      <!-- Place dots (HTML on top of the SVG so the text stays sharp) -->
+      <ul class="spots" data-map-spots data-zoom-ui aria-label="Places"></ul>
+    </div>
+
+    <!-- Photo pop-up for a place (outside the frame so it is never cut off) -->
+    <div class="place-pop" data-place-pop hidden aria-hidden="true">
+      <img class="place-pop__photo" data-place-pop-img alt="" hidden />
+      <div class="place-pop__text">
+        <p class="place-pop__name" data-place-pop-name></p>
+        <p class="place-pop__kind" data-place-pop-kind></p>
+      </div>
+    </div>
+
     <CountryTooltip />
+
     <p class="explorer__hint">
-      Hover a country to preview it. Click a dot to open its guide, click anywhere else to close.
+      Hover a country to preview it. Click one to zoom in and see its places.
     </p>
   </div>
-
-  <!-- ---------- Right: the country card ---------- -->
-  <aside class="explorer__side" aria-label="Country details" data-explorer-side>
-    <!-- Fixed-width box: keeps the card's height steady while the column animates -->
-    <div class="explorer__side-inner" data-explorer-card>
-      <CountryCard />
-    </div>
-  </aside>
 </div>
 
 <!-- Country data for the scripts (read by src/scripts/world/data.ts) -->
 <script type="application/json" data-country-data set:html={JSON.stringify(countryData)} />
 
 <style>
-  /* ---------- Layout + slide transition ----------
-     Closed: right column is 0 wide, map fills the row.
-     Open:   columns animate to 1fr / 1.6fr, so the map
-             shrinks to the left and the card slides in. */
-  .explorer {
-    position: relative; /* the closed card is positioned inside this box */
-    display: grid;
-    grid-template-columns: 1fr 0fr;
-    column-gap: 0;
-    align-items: center;
-    transition:
-      grid-template-columns 0.6s cubic-bezier(0.3, 0.7, 0.2, 1),
-      column-gap 0.6s cubic-bezier(0.3, 0.7, 0.2, 1);
-  }
-  .explorer.is-open {
-    grid-template-columns: 1fr 1.6fr;
-    column-gap: var(--space-6);
+  .explorer__map {
+    position: relative; /* tooltip + photo pop-up are positioned inside this box */
   }
 
-  /* ---------- Map column ---------- */
-  .explorer__map {
-    position: relative; /* tooltip is positioned inside this box */
-    min-width: 0;
+  /* ---------- Map box ---------- */
+  .explorer__frame {
+    position: relative;
+    overflow: hidden; /* zoomed-in neighbours stay inside the box */
+    border-radius: var(--radius-lg);
+    transition: background-color 0.6s ease;
   }
+  /* Slight shade while zoomed so names stay readable on any photo */
+  .explorer__frame.is-zoomed {
+    background: rgb(15 30 35 / 0.3);
+  }
+
   .explorer__hint {
     margin-top: var(--space-3);
     font-size: var(--text-sm);
     opacity: 0.85;
     text-shadow: 0 1px 8px rgb(0 0 0 / 0.5);
+    transition: opacity 0.3s ease;
   }
-  .explorer.is-open .explorer__hint {
-    opacity: 0; /* not needed while a card is open */
+  .explorer__map:has(.explorer__frame.is-zoomed) .explorer__hint {
+    opacity: 0; /* not needed while zoomed in */
   }
 
-  /* ---------- Card column ---------- */
-  .explorer__side {
-    min-width: 0;
-    overflow: hidden;
-    opacity: 0;
-    transform: translateX(2rem);
-    transition:
-      opacity 0.35s ease,
-      transform 0.6s cubic-bezier(0.3, 0.7, 0.2, 1);
-  }
-  .explorer.is-open .explorer__side {
-    opacity: 1;
-    transform: none;
-    transition-delay: 0.15s; /* card follows the map */
-  }
-  /* Closed: take the card out of the layout so it can't stretch the row */
-  .explorer:not(.is-open) .explorer__side {
+  /* ---------- Country name (top left of the map) ---------- */
+  .zoom-head {
     position: absolute;
-    visibility: hidden;
+    top: var(--space-4);
+    left: var(--space-5);
+    max-width: 60%;
+    text-align: left;
+    text-shadow: 0 1px 10px rgb(0 0 0 / 0.6);
+    animation: fade-in 0.5s ease-out 0.3s both;
   }
-  .explorer__side-inner {
-    width: clamp(20rem, 50vw, 40rem);
+  .zoom-head[hidden] {
+    display: none;
+  }
+  .zoom-head__back {
+    padding: 0;
+    background: none;
+    border: 0;
+    color: rgb(251 248 242 / 0.8);
+    font-size: var(--text-sm);
+    cursor: pointer;
+  }
+  .zoom-head__back:hover {
+    color: var(--color-sandstone);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  .zoom-head__name {
+    margin-top: var(--space-2);
+    font-family: var(--font-display);
+    font-weight: 400;
+    font-size: clamp(1.6rem, 3vw, 2.4rem);
+    line-height: 1.05;
+  }
+  .zoom-head__name:focus,
+  .zoom-head__name:focus-visible {
+    outline: none; /* focus is moved here for screen readers only */
+  }
+  .zoom-head__tagline {
+    margin-top: var(--space-1);
+    font-size: var(--text-sm);
+    color: rgb(251 248 242 / 0.8);
   }
 
-  /* ---------- Mobile: card opens under the map ---------- */
-  @media (max-width: 860px) {
-    .explorer,
-    .explorer.is-open {
-      grid-template-columns: 1fr;
-      row-gap: var(--space-5);
+  /* ---------- Place dots + labels (created by zoom.ts) ---------- */
+  .spots {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    pointer-events: none; /* only the dots themselves are clickable */
+  }
+  .spots :global(.spot) {
+    position: absolute;
+    transform: translate(-6px, -50%); /* dot centre sits on the point */
+    animation: fade-in 0.4s ease-out both;
+  }
+  .spots :global(.spot__button) {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px;
+    background: none;
+    border: 0;
+    border-radius: 4px;
+    color: var(--color-white);
+    font: inherit;
+    font-size: var(--text-xs);
+    font-weight: 600;
+    white-space: nowrap;
+    text-shadow: 0 1px 3px rgb(0 0 0 / 0.8);
+    cursor: pointer;
+    pointer-events: auto;
+  }
+  .spots :global(.spot__button::before) {
+    content: "";
+    flex: none;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--color-saffron);
+    box-shadow: 0 0 0 2px rgb(255 255 255 / 0.9);
+    transition: transform 0.15s ease;
+  }
+  .spots :global(.spot--gem .spot__button::before) {
+    background: var(--color-jade);
+  }
+  .spots :global(.spot__button:hover::before),
+  .spots :global(.spot__button:focus-visible::before) {
+    transform: scale(1.35);
+  }
+  /* Label on the left of the dot (set by the script to avoid overlaps) */
+  .spots :global(.spot--left) {
+    transform: translate(calc(-100% + 6px), -50%);
+  }
+  .spots :global(.spot--left .spot__button) {
+    flex-direction: row-reverse;
+  }
+  /* No room for the label: dot only (the name shows in the photo pop-up) */
+  .spots :global(.spot--quiet .spot__button) {
+    color: transparent;
+    text-shadow: none;
+  }
+
+  /* ---------- Photo pop-up ---------- */
+  .place-pop {
+    position: absolute;
+    z-index: 6;
+    width: 15rem;
+    background: var(--color-sandstone);
+    color: var(--color-ink);
+    box-shadow: var(--shadow-card);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+    text-align: left;
+    pointer-events: none; /* never block the dots under it */
+    transform: translate(-50%, calc(-100% - 16px)); /* above the dot */
+    animation: fade-in 0.15s ease-out;
+  }
+  .place-pop[hidden] {
+    display: none;
+  }
+  .place-pop.place-pop--below {
+    transform: translate(-50%, 16px);
+  }
+  .place-pop__photo {
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 10;
+    object-fit: cover;
+    background: rgb(0 0 0 / 0.08);
+  }
+  .place-pop__photo[hidden] {
+    display: none;
+  }
+  .place-pop__text {
+    padding: var(--space-2) var(--space-3) var(--space-3);
+  }
+  .place-pop__name {
+    font-family: var(--font-display);
+    font-size: var(--text-md);
+    line-height: 1.2;
+  }
+  .place-pop__kind {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 2px;
+    font-size: var(--text-xs);
+    color: var(--color-ink-muted);
+  }
+  .place-pop__kind::before {
+    content: "";
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--color-saffron);
+  }
+  .place-pop__kind[data-kind="gem"]::before {
+    background: var(--color-jade);
+  }
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
     }
-    .explorer__side {
+  }
+
+  /* ---------- Small screens ---------- */
+  @media (max-width: 640px) {
+    .zoom-head {
+      top: var(--space-2);
+      left: var(--space-3);
+      max-width: 75%;
+    }
+    .zoom-head__tagline {
       display: none;
-      transform: none;
     }
-    .explorer.is-open .explorer__side {
-      display: block;
-    }
-    .explorer__side-inner {
-      width: 100%;
+    .place-pop {
+      width: 12rem;
     }
   }
 </style>

@@ -2,7 +2,7 @@
 /* =============================================================
    WORLD MAP (the SVG itself)
    - Every country is a <path> with data-id + data-name, and
-     data-box (the area the country card zooms to).
+     data-box (the area the map zooms to on click).
    - Countries that have a guide get the class "country--guide"
      and a saffron dot (marker) on their main sight.
    Hover/click behaviour lives in src/scripts/world/.
@@ -72,7 +72,8 @@ const shapes = getCountryShapes();
     fill: rgb(251 248 242 / 0.22);
     stroke: rgb(255 255 255 / 0.35);
     stroke-width: 0.5;
-    transition: fill 0.15s ease;
+    vector-effect: non-scaling-stroke; /* borders stay thin when zoomed in */
+    transition: fill 0.3s ease;
   }
   .country:hover {
     fill: rgb(251 248 242 / 0.4);
@@ -111,5 +112,25 @@ const shapes = getCountryShapes();
   }
   .marker:focus-visible .marker__dot {
     stroke: var(--color-ink);
+  }
+
+  /* ---------- Zoomed in on a country (class set by scripts/world/zoom.ts) ---------- */
+  /* Neighbours fade back; the open country is lit but not solid,
+     so the place dots on it stand out */
+  .map.is-zoomed .country {
+    fill: rgb(251 248 242 / 0.1);
+    stroke: rgb(255 255 255 / 0.25);
+  }
+  .map.is-zoomed .country--guide:hover {
+    fill: rgb(251 248 242 / 0.25);
+  }
+  .map.is-zoomed .country.is-selected {
+    fill: rgb(251 248 242 / 0.3);
+    stroke: var(--color-sandstone);
+    stroke-width: 1.5;
+  }
+  /* The guide dots would grow huge with the zoom: hide them */
+  .map.is-zoomed .marker {
+    visibility: hidden;
   }
 </style>

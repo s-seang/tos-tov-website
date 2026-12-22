@@ -18,10 +18,9 @@ src/
 │   ├── Header.astro           1. logo, icon nav, language switch
 │   ├── Hero.astro             2. Angkor Wat photo + title + world map
 │   ├── world/                    └ the interactive world map
-│   │   ├── WorldExplorer.astro      map + card, slide-left layout
+│   │   ├── WorldExplorer.astro      map box, zoom-in name, place dots, photo pop-up
 │   │   ├── WorldMap.astro           the SVG map + guide dots
-│   │   ├── CountryTooltip.astro     hover card (photo + name)
-│   │   └── CountryCard.astro        card after a click: zoomed map, places, details
+│   │   └── CountryTooltip.astro     hover card (photo + name)
 │   ├── SearchBar.astro           └ hotel/restaurant search (in the hero)
 │   ├── FeaturedPlaces.astro   3. the 3 overlapping cards
 │   ├── PlaceCard.astro           └ one card
@@ -36,7 +35,7 @@ src/
 │   │   ├── index.ts           open / close (start here)
 │   │   ├── data.ts            country data from the page
 │   │   ├── tooltip.ts         hover card
-│   │   ├── countryCard.ts     zoom, place dots, filters, details
+│   │   ├── zoom.ts            zooms the map in, place dots + photos
 │   │   └── backdrop.ts        hero background photo swap
 │   ├── search.ts              filters Stay & eat by province
 │   ├── carousel.ts            arrow buttons for the carousel

@@ -1,21 +1,20 @@
 /* =============================================================
    WORLD MAP — MAIN
    Connects the pieces:
-   - tooltip.ts     hover card on the world map
-   - countryCard.ts the card on the right
-   - backdrop.ts    the hero background photo
+   - tooltip.ts  hover card on the world map
+   - zoom.ts     zooms the map onto a country, place dots + photos
+   - backdrop.ts the hero background photo
    Open:  click a country (or Enter on a dot)
-   Close: "← World map", click anywhere outside the card, or Esc
+   Close: "← World map", click outside the country's places, or Esc
    ============================================================= */
 import { countryFrom, worldMap } from "./data";
 import { hideTooltip } from "./tooltip";
-import { fillCard } from "./countryCard";
+import { zoomIn, zoomOut } from "./zoom";
 import { showBackdrop, hideBackdrop } from "./backdrop";
 
-const explorer = document.querySelector<HTMLElement>("[data-explorer]");
-const cardBox = document.querySelector<HTMLElement>("[data-explorer-card]");
-
-// Remember what opened the card, to return keyboard focus on close
+/** The country that is open (null = whole world). */
+let current: string | null = null;
+// Remember what opened the country, to return keyboard focus on close
 let lastTrigger: SVGElement | null = null;
 
 /* ---------- Highlight a country on the world map ---------- */
@@ -25,21 +24,16 @@ function setSelected(id: string | null): void {
 }
 
 /* =============================================================
-   OPEN
+   OPEN (zoom in)
    ============================================================= */
 function openCountry(id: string, name: string): void {
-  if (!explorer) return;
+  if (!id || id === current) return;
+  current = id;
 
   hideTooltip();
   setSelected(id);
   showBackdrop(id);
-  explorer.classList.add("is-open"); // map slides left, card slides in
-  fillCard(id, name);
-
-  // On small screens the card is under the map: scroll to it
-  if (window.matchMedia("(max-width: 860px)").matches) {
-    cardBox?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }
+  zoomIn(id, name);
 }
 
 // Click a country shape or dot
@@ -60,29 +54,26 @@ worldMap?.addEventListener("keydown", (event) => {
   openCountry(country.dataset.id ?? "", country.dataset.name ?? "");
 });
 
-// "Open the Cambodia guide" button on the "no guide yet" card
-cardBox?.querySelectorAll<HTMLButtonElement>("[data-open-country]").forEach((button) => {
-  button.addEventListener("click", () => openCountry(button.dataset.openCountry ?? "", ""));
-});
-
 /* =============================================================
-   CLOSE (map slides back to the centre)
+   CLOSE (zoom back out to the world)
    ============================================================= */
 function closeCountry(): void {
-  if (!explorer?.classList.contains("is-open")) return;
-  explorer.classList.remove("is-open");
+  if (!current) return;
+  current = null;
   setSelected(null);
   hideBackdrop();
+  zoomOut();
   lastTrigger?.focus?.({ preventScroll: true });
 }
 
 // "← World map" button
-cardBox?.querySelector("[data-ccard-back]")?.addEventListener("click", closeCountry);
+document.querySelector("[data-zoom-back]")?.addEventListener("click", closeCountry);
 
-// Click anywhere outside the card. Clicks on a country switch to it instead.
+// Click anywhere else (sea, page). Clicks on a country switch to it;
+// clicks on the places or the country name keep it open.
 document.addEventListener("click", (event) => {
-  if (cardBox?.contains(event.target as Node)) return;
   if (countryFrom(event.target)) return;
+  if (event.target instanceof Element && event.target.closest("[data-zoom-ui]")) return;
   closeCountry();
 });
 

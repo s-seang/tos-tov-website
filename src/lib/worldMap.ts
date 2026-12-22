@@ -15,7 +15,7 @@ export interface CountryShape {
   name: string;
   /** SVG path data. */
   d: string;
-  /** Area to zoom to on the country card: [x, y, width, height]. */
+  /** Area the map zooms to when the country is clicked: [x, y, width, height]. */
   box: [number, number, number, number];
 }
 
@@ -56,7 +56,7 @@ export function getCountryShapes(): CountryShape[] {
   }));
 }
 
-/* ---------- 4. Focus box for the country card zoom ----------
+/* ---------- 4. Focus box for the zoom on click ----------
    For countries made of several pieces (e.g. France + French Guiana),
    zoom to the biggest piece plus any pieces close to it,
    so far-away islands don't shrink the whole view. */

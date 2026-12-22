@@ -33,15 +33,17 @@ export interface Country {
   language: string;
   currency: string;
   bestTime: string;
-  /** Places drawn as dots on the country card. */
+  /** Places drawn as dots when the map zooms in on the country. */
   places: CountryPlace[];
 }
 
-/** One place on a country card. */
+/** One place on a zoomed-in country. */
 export interface CountryPlace {
   name: string;
-  /** "icon" = famous sight, "gem" = hidden gem. Used by the card filters. */
+  /** "icon" = famous sight, "gem" = hidden gem (dot colour). */
   kind: "icon" | "gem";
+  /** Photo shown when the place is hovered or tapped. Leave out = name only. */
+  image?: string;
   /** [longitude, latitude] */
   at: [number, number];
 }
