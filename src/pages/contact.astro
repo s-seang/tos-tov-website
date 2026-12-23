@@ -1,0 +1,90 @@
+---
+/* =============================================================
+   CONTACT PAGE (/contact)
+   Social channels as big cards, then the video + message block.
+   Edit the links in src/data/site.ts → socialLinks (they are
+   still placeholders: href "#").
+   ============================================================= */
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import PageHero from "@/components/PageHero.astro";
+import VideoCta from "@/components/VideoCta.astro";
+import Footer from "@/components/Footer.astro";
+import Icon from "@/components/Icon.astro";
+import { socialLinks } from "@/data/site";
+---
+
+<BaseLayout title="Contact · Tos Tov" description="Get in touch with Tos Tov.">
+  <main>
+    <PageHero
+      title="Contact"
+      subtitle="Questions about a booking, or want your hotel or restaurant listed? Message us on any of these."
+      image="/images/bayon.jpg"
+      focus="center 35%"
+    >
+      <ul class="channels">
+        {
+          socialLinks.map((link) => (
+            <li>
+              <a class="channel" href={link.href}>
+                <span class="channel__icon">
+                  <Icon name={link.icon} size={26} />
+                </span>
+                <span class="channel__label">{link.label}</span>
+                <span class="channel__handle">{link.handle}</span>
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </PageHero>
+
+    <VideoCta />
+  </main>
+
+  <Footer />
+</BaseLayout>
+
+<style>
+  .channels {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+    gap: var(--space-4);
+    max-width: 48rem;
+    margin: 0 auto;
+    padding: 0;
+    list-style: none;
+  }
+  .channel {
+    display: grid;
+    justify-items: center;
+    gap: var(--space-1);
+    padding: var(--space-5) var(--space-4);
+    background: var(--color-sandstone);
+    border-radius: var(--radius-control);
+    box-shadow: var(--shadow-card);
+    color: var(--color-ink);
+    text-decoration: none;
+    transition: transform 0.2s ease;
+  }
+  .channel:hover,
+  .channel:focus-visible {
+    transform: translateY(-3px);
+  }
+  .channel__icon {
+    display: grid;
+    place-items: center;
+    width: 3.25rem;
+    height: 3.25rem;
+    margin-bottom: var(--space-2);
+    background: var(--color-pond-deep);
+    border-radius: var(--radius-pill);
+    color: var(--color-white);
+  }
+  .channel__label {
+    font-weight: 600;
+  }
+  .channel__handle {
+    font-size: var(--text-sm);
+    color: var(--color-ink-muted);
+  }
+</style>

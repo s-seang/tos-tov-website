@@ -1,0 +1,85 @@
+---
+/* =============================================================
+   PAGE HERO (top of the inner pages: Search, Hotels, ...)
+   A shorter version of the home hero: photo, title, line of
+   text, the same header on top. Anything passed inside the
+   component (e.g. the search bar) sits under the title.
+   ============================================================= */
+import Header from "./Header.astro";
+
+interface Props {
+  title: string;
+  subtitle: string;
+  image: string;
+  /** Vertical focus of the photo, e.g. "center 40%". */
+  focus?: string;
+}
+
+const { title, subtitle, image, focus = "center 45%" } = Astro.props;
+---
+
+<section class="page-hero" aria-labelledby="page-title">
+  <Header />
+  <img class="page-hero__photo" src={image} alt="" style={`object-position:${focus}`} fetchpriority="high" />
+
+  <div class="page-hero__content container">
+    <h1 id="page-title" class="page-hero__title">{title}</h1>
+    <p class="page-hero__subtitle">{subtitle}</p>
+    <slot />
+  </div>
+</section>
+
+<style>
+  .page-hero {
+    position: relative;
+    display: grid;
+    align-items: end;
+    min-height: 26rem;
+    padding-block: 9rem var(--space-7);
+    overflow: hidden;
+    color: var(--color-white);
+    text-align: center;
+  }
+  .page-hero__photo {
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  /* Darken the top for the header, fade into the page green at the bottom */
+  .page-hero::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(
+      to bottom,
+      rgb(15 30 35 / 0.7) 0%,
+      rgb(15 30 35 / 0.45) 55%,
+      var(--color-pond) 100%
+    );
+  }
+  .page-hero__title {
+    font-family: var(--font-display);
+    font-weight: 400;
+    font-size: clamp(2.4rem, 6vw, 4rem);
+    line-height: 1.05;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    text-shadow: 0 2px 24px rgb(0 0 0 / 0.35);
+  }
+  .page-hero__subtitle {
+    max-width: 38rem;
+    margin: var(--space-3) auto var(--space-6);
+    font-size: var(--text-md);
+    line-height: 1.45;
+    text-shadow: 0 1px 12px rgb(0 0 0 / 0.5);
+  }
+  @media (max-width: 640px) {
+    .page-hero {
+      padding-top: 11rem; /* header has 2 rows */
+    }
+  }
+</style>

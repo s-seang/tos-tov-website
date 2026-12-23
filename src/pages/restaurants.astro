@@ -1,0 +1,39 @@
+---
+/* =============================================================
+   RESTAURANTS PAGE (/restaurants)
+   1. Search bar (province, date, people) for Cambodia
+   2. Bookable restaurants in Cambodia (sample listings, listings.ts)
+   3. Food streets, markets and dishes in the other countries (guides.ts)
+   ============================================================= */
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import PageHero from "@/components/PageHero.astro";
+import SearchBar from "@/components/SearchBar.astro";
+import StayAndEat from "@/components/StayAndEat.astro";
+import WorldSpots from "@/components/WorldSpots.astro";
+import Footer from "@/components/Footer.astro";
+import BookingDialog from "@/components/BookingDialog.astro";
+---
+
+<BaseLayout title="Restaurants · Tos Tov" description="Book a table in Cambodia, and find the food spots to try in 12 more countries.">
+  <main>
+    <PageHero
+      title="Restaurants"
+      subtitle="Book a table in Cambodia, and find the best food streets and markets everywhere else."
+      image="/images/fish-amok.jpg"
+      focus="center 55%"
+    >
+      <SearchBar kind="eat" />
+    </PageHero>
+
+    <StayAndEat only="eat" />
+    <WorldSpots kind="eat" />
+  </main>
+
+  <Footer />
+  <BookingDialog />
+</BaseLayout>
+
+<script>
+  import "@/scripts/search";
+  import "@/scripts/booking";
+</script>

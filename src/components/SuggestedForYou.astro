@@ -1,0 +1,496 @@
+---
+/* =============================================================
+   SUGGESTED FOR YOU (directly under the hero)
+   Seasonal picks: Cambodia always first, then the countries
+   that are at their best this month (src/data/seasonal.ts).
+   Each country: name + why now, then two independent rows of
+   photo cards, grouped by province or city. Rows scroll
+   sideways (swipe, trackpad, or the arrows: scripts/carousel.ts).
+   The picks are made here for the build month, then redone in
+   the browser for the visitor's month (scripts/suggest.ts).
+   ============================================================= */
+import Icon from "./Icon.astro";
+import { cambodia, seasonalCountries, type SeasonalCountry } from "@/data/seasonal";
+import { featuredPlaces, morePlaces } from "@/data/places";
+import { guidesById } from "@/data/guides";
+import { MONTHS, pickCountries, seasonName, windowFor } from "@/lib/seasons";
+
+const month = new Date().getMonth() + 1;
+const shown = new Set(pickCountries(seasonalCountries, month).map((c) => c.id));
+const all = [cambodia, ...seasonalCountries];
+
+/* Videos come from the existing place data, so they stay in one place */
+const cambodiaPlaces = [...featuredPlaces, ...morePlaces];
+const videoFor = (country: SeasonalCountry, ref?: string) => {
+  if (!ref) return undefined;
+  if (country.id === cambodia.id) return cambodiaPlaces.find((p) => p.name === ref)?.video;
+  return guidesById.get(country.id)?.places[ref]?.video;
+};
+
+/* Fallback season text for a country with no window this month (Cambodia has all 12) */
+const seasonOf = (country: SeasonalCountry) => windowFor(country.seasons, month) ?? country.seasons[0];
+---
+
+<section class="suggest" aria-labelledby="suggest-title" data-suggest>
+  <!-- ---------- Section intro ---------- -->
+  <header class="suggest__intro container">
+    <p class="suggest__eyebrow" data-suggest-when>
+      {MONTHS[month - 1]} · {seasonName(month)} picks
+    </p>
+    <h2 id="suggest-title" class="suggest__title">Suggested for You</h2>
+    <p class="suggest__lead">
+      Where the weather is at its best right now. Cambodia first, then the countries that shine
+      this{" "}<span data-suggest-season>{seasonName(month)}</span>.
+    </p>
+  </header>
+
+  <!-- ---------- One block per country (hidden ones are out of season) ---------- -->
+  <div class="suggest__list" data-suggest-list>
+    {
+      all.map((country, countryIndex) => {
+        const season = seasonOf(country);
+        const isHome = country.id === cambodia.id;
+        return (
+          <article
+            class:list={["sc", { "sc--home": isHome }]}
+            aria-labelledby={`sc-${country.id}`}
+            data-suggest-country={country.id}
+            data-seasons={JSON.stringify(country.seasons)}
+            data-always={isHome ? "" : undefined}
+            hidden={!isHome && !shown.has(country.id)}
+          >
+            <!-- Country heading + why now (kept apart from the cards) -->
+            <div class="sc__head container">
+              <div class="sc__text">
+                <p class="sc__kicker">
+                  {isHome && <span class="sc__home">Our home</span>}
+                  <span class="sc__season" data-season-tag>{season.tag}</span>
+                </p>
+                <h3 id={`sc-${country.id}`} class="sc__name">{country.name}</h3>
+                <p class="sc__why" data-season-why>{season.why}</p>
+              </div>
+              <button type="button" class="sc__map" data-open-country={country.id} data-suggest-map>
+                <Icon name="pin" size={18} />
+                See on the map
+              </button>
+            </div>
+
+            <!-- Two independent rows -->
+            {country.rows.map((row, rowIndex) => {
+              const rowId = `sr-${country.id}-${rowIndex}`;
+              return (
+                <div class="sr" data-carousel>
+                  <div class="sr__head container">
+                    <h4 id={rowId} class="sr__title">{row.title}</h4>
+                    <div class="sr__arrows">
+                      <button type="button" data-carousel-prev aria-label={`Scroll ${row.title} left`}>
+                        <Icon name="chevron-left" size={18} />
+                      </button>
+                      <button type="button" data-carousel-next aria-label={`Scroll ${row.title} right`}>
+                        <Icon name="chevron-right" size={18} />
+                      </button>
+                    </div>
+                  </div>
+
+                  <ul class="sr__track" data-carousel-track tabindex="0" aria-labelledby={rowId}>
+                    {row.groups.map((group) => (
+                      <li class="sg">
+                        <p class="sg__area">
+                          <Icon name="pin" size={14} />
+                          {group.area}
+                        </p>
+                        <ul class="sg__cards">
+                          {group.places.map((place) => {
+                            const video = videoFor(country, place.ref);
+                            return (
+                              <li class="dc">
+                                <img
+                                  class="dc__photo"
+                                  src={place.image}
+                                  alt={place.imageAlt}
+                                  loading={countryIndex === 0 && rowIndex === 0 ? "eager" : "lazy"}
+                                  decoding="async"
+                                />
+                                <span class="dc__tag" data-season-tag>{season.tag}</span>
+                                {video && (
+                                  <button
+                                    type="button"
+                                    class="dc__play"
+                                    data-video-id={video}
+                                    data-video-title={place.name}
+                                    aria-label={`Play a video of ${place.name}`}
+                                  >
+                                    <Icon name="play" size={16} />
+                                  </button>
+                                )}
+                                <div class="dc__text">
+                                  <h5 class="dc__name">{place.name}</h5>
+                                  <p class="dc__where">
+                                    {group.area}
+                                    {!isHome && <> · {country.name}</>}
+                                  </p>
+                                  <p class="dc__line">{place.tagline}</p>
+                                </div>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              );
+            })}
+          </article>
+        );
+      })
+    }
+  </div>
+</section>
+
+<style>
+  /* ---------- Section ----------
+     Pulled up into the bottom of the hero (the space the featured
+     cards used to overlap), so the photo fades straight into it. */
+  .suggest {
+    position: relative;
+    z-index: 2;
+    margin-top: -8rem;
+    padding-bottom: var(--space-8);
+    color: var(--color-white);
+  }
+
+  /* The featured cards that follow no longer overlap the hero */
+  :global(.suggest ~ [data-guide] .featured) {
+    margin-top: 0;
+    padding-top: var(--space-7);
+    border-top: 1px solid rgb(255 255 255 / 0.18);
+  }
+
+  /* ---------- Intro ---------- */
+  .suggest__intro {
+    text-align: center;
+    margin-bottom: var(--space-7);
+  }
+  .suggest__eyebrow {
+    display: inline-block;
+    padding: 4px 12px;
+    border: 1px solid rgb(255 255 255 / 0.35);
+    border-radius: var(--radius-pill);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .suggest__title {
+    margin-top: var(--space-3);
+    font-family: var(--font-display);
+    font-weight: 400;
+    font-size: var(--text-xl);
+    letter-spacing: 0.04em;
+  }
+  .suggest__lead {
+    max-width: 36rem;
+    margin: var(--space-2) auto 0;
+    color: rgb(255 255 255 / 0.82);
+  }
+
+  /* ---------- Country block ---------- */
+  .suggest__list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-8);
+  }
+  .sc__head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--space-5);
+    padding-bottom: var(--space-4);
+    margin-bottom: var(--space-5);
+    border-bottom: 1px solid rgb(255 255 255 / 0.22);
+  }
+  .sc__text {
+    max-width: 40rem;
+  }
+  .sc__kicker {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .sc__home,
+  .sc__season {
+    padding: 2px 10px;
+    border-radius: var(--radius-pill);
+  }
+  .sc__home {
+    background: var(--color-saffron);
+  }
+  .sc__season {
+    background: rgb(255 255 255 / 0.14);
+  }
+  .sc__name {
+    margin-top: var(--space-2);
+    font-family: var(--font-display);
+    font-weight: 400;
+    font-size: clamp(2rem, 4.5vw, 2.8rem);
+    line-height: 1.1;
+  }
+  .sc__why {
+    margin-top: var(--space-2);
+    color: rgb(255 255 255 / 0.85);
+  }
+  .sc__map {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--tap);
+    padding: 0 1rem;
+    background: rgb(255 255 255 / 0.1);
+    border: 1px solid rgb(255 255 255 / 0.45);
+    border-radius: var(--radius-control);
+    color: var(--color-white);
+    font: inherit;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s ease;
+  }
+  .sc__map:hover {
+    background: rgb(255 255 255 / 0.2);
+  }
+
+  /* ---------- Row ---------- */
+  .sr + .sr {
+    margin-top: var(--space-6);
+  }
+  .sr__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: var(--space-3);
+  }
+  .sr__title {
+    font-size: var(--text-base);
+    font-weight: 600;
+    letter-spacing: 0.02em;
+  }
+  .sr__arrows {
+    display: flex;
+    gap: var(--space-2);
+  }
+  .sr__arrows button {
+    display: grid;
+    place-items: center;
+    width: var(--tap);
+    height: var(--tap);
+    background: transparent;
+    border: 1px solid rgb(255 255 255 / 0.45);
+    border-radius: var(--radius-pill);
+    color: var(--color-white);
+    cursor: pointer;
+    transition:
+      background 0.2s ease,
+      opacity 0.2s ease;
+  }
+  .sr__arrows button:hover:not(:disabled) {
+    background: rgb(255 255 255 / 0.15);
+  }
+  .sr__arrows button:disabled {
+    opacity: 0.3;
+    cursor: default;
+  }
+
+  /* Edge-to-edge track, first card lined up with the page column */
+  .sr__track {
+    --edge: max(1.25rem, (100vw - var(--page-width)) / 2);
+    display: flex;
+    gap: var(--space-5);
+    margin: 0;
+    padding: var(--space-1) var(--edge) var(--space-3);
+    list-style: none;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: var(--edge);
+    scrollbar-width: none;
+  }
+  .sr__track::-webkit-scrollbar {
+    display: none;
+  }
+  .sr__track:focus-visible {
+    border-radius: 0;
+  }
+
+  /* ---------- Province / city group ---------- */
+  .sg {
+    flex: none;
+    display: flex;
+    flex-direction: column;
+  }
+  .sg__area {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: var(--space-2);
+    padding-bottom: var(--space-2);
+    border-bottom: 1px solid rgb(255 255 255 / 0.25);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    color: rgb(255 255 255 / 0.9);
+  }
+  .sg__cards {
+    display: flex;
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  /* ---------- Destination card: the photo is the card ---------- */
+  .dc {
+    position: relative;
+    flex: none;
+    width: clamp(14.5rem, 22vw, 18rem);
+    aspect-ratio: 4 / 5;
+    overflow: hidden;
+    border-radius: var(--radius-lg);
+    background: var(--color-pond-deep);
+    box-shadow: var(--shadow-card);
+    scroll-snap-align: start;
+    isolation: isolate;
+    transition:
+      transform 0.35s ease,
+      box-shadow 0.35s ease;
+  }
+  .dc__photo {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+    z-index: -1;
+  }
+  /* Dark fade at the bottom so the text is always readable */
+  .dc::after {
+    content: "";
+    position: absolute;
+    inset: 40% 0 0;
+    background: linear-gradient(to bottom, transparent, rgb(10 22 18 / 0.88));
+    z-index: -1;
+    pointer-events: none;
+  }
+  .dc:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 24px 44px -24px rgb(10 22 18 / 0.75);
+  }
+  .dc:hover .dc__photo {
+    transform: scale(1.06);
+  }
+
+  .dc__tag {
+    position: absolute;
+    top: var(--space-3);
+    left: var(--space-3);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 10px;
+    background: rgb(15 25 20 / 0.6);
+    border-radius: var(--radius-pill);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    backdrop-filter: blur(6px);
+  }
+  .dc__tag::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--color-jade);
+  }
+  .dc__play {
+    position: absolute;
+    top: var(--space-2);
+    right: var(--space-2);
+    display: grid;
+    place-items: center;
+    width: var(--tap);
+    height: var(--tap);
+    padding-left: 3px;
+    background: rgb(255 255 255 / 0.92);
+    border: 0;
+    border-radius: var(--radius-pill);
+    color: var(--color-pond-deep);
+    box-shadow: 0 4px 14px rgb(0 0 0 / 0.3);
+    cursor: pointer;
+    transition: transform 0.2s ease;
+  }
+  .dc__play:hover,
+  .dc__play:focus-visible {
+    transform: scale(1.08);
+  }
+
+  .dc__text {
+    position: absolute;
+    inset: auto 0 0;
+    padding: var(--space-4);
+  }
+  .dc__name {
+    font-family: var(--font-display);
+    font-weight: 400;
+    font-size: var(--text-md);
+    line-height: 1.2;
+  }
+  .dc__where {
+    margin-top: 2px;
+    font-size: var(--text-xs);
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: rgb(255 255 255 / 0.75);
+  }
+  .dc__line {
+    margin-top: var(--space-1);
+    font-size: var(--text-sm);
+    line-height: 1.35;
+    color: rgb(255 255 255 / 0.92);
+  }
+
+  /* ---------- Tablet / phone ---------- */
+  @media (max-width: 760px) {
+    .suggest {
+      margin-top: -6rem;
+    }
+    .sc__head {
+      flex-direction: column;
+      align-items: flex-start;
+    }
+  }
+  @media (max-width: 640px) {
+    .sr__arrows {
+      display: none; /* swipe instead */
+    }
+    .dc {
+      width: 72vw;
+      max-width: 17rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .dc,
+    .dc__photo {
+      transition: none;
+    }
+    .dc:hover,
+    .dc:hover .dc__photo {
+      transform: none;
+    }
+  }
+</style>

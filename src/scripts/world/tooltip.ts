@@ -53,8 +53,10 @@ export function hideTooltip(): void {
 /* ---------- Events ---------- */
 worldMap?.addEventListener("pointermove", (event) => {
   if (event.pointerType === "touch") return; // no hover on touch screens
-  if (worldMap?.classList.contains("is-zoomed")) return hideTooltip(); // zoomed in: place photos instead
+  // Zoomed in: no hover card on the open country (its places are shown);
+  // neighbours still preview, so it is clear you can hop to them.
   const country = countryFrom(event.target);
+  if (country?.classList.contains("is-selected") && worldMap?.classList.contains("is-zoomed")) return hideTooltip();
   if (country) showTooltip(country, event.clientX, event.clientY);
   else hideTooltip();
 });

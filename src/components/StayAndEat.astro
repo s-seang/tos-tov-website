@@ -7,28 +7,40 @@
    - Each "Book" button opens the booking dialog
      — see src/scripts/booking.ts.
    Edit the listings in src/data/listings.ts.
+   `only` shows one list (the Hotels and Restaurants pages).
    ============================================================= */
 import type { Listing } from "@/types";
 import { restaurants, stays } from "@/data/listings";
 
+interface Props {
+  only?: "stay" | "eat";
+}
+const { only } = Astro.props;
+
 // The two lists shown side by side.
-const groups: { id: string; title: string; items: Listing[]; bookLabel: string }[] = [
+const allGroups: { id: string; title: string; items: Listing[]; bookLabel: string }[] = [
   { id: "stay", title: "Hotels", items: stays, bookLabel: "Book a room" },
   { id: "eat", title: "Restaurants", items: restaurants, bookLabel: "Book a table" },
 ];
+const groups = only ? allGroups.filter((g) => g.id === only) : allGroups;
+const heading = only === "stay" ? "Book a hotel in Cambodia" : only === "eat" ? "Book a table in Cambodia" : "Stay & eat";
+const photo =
+  only === "stay"
+    ? { src: "/images/koh-rong-sanloem.jpg", alt: "A stream through jungle on Koh Rong Sanloem", caption: "Koh Rong Sanloem" }
+    : { src: "/images/fish-amok.jpg", alt: "Fish amok served in a banana-leaf cup with rice", caption: "Fish amok, steamed in banana leaf" };
 ---
 
 <section id="stay-eat" class="stay-eat" aria-labelledby="stay-eat-title">
   <div class="container stay-eat__inner">
     <!-- ---------- Photo column ---------- -->
     <figure class="stay-eat__photo">
-      <img src="/images/fish-amok.jpg" alt="Fish amok served in a banana-leaf cup with rice" loading="lazy" />
-      <figcaption>Fish amok, steamed in banana leaf</figcaption>
+      <img src={photo.src} alt={photo.alt} loading="lazy" />
+      <figcaption>{photo.caption}</figcaption>
     </figure>
 
     <!-- ---------- Lists column ---------- -->
     <div class="stay-eat__lists">
-      <h2 id="stay-eat-title" class="stay-eat__title">Stay &amp; eat</h2>
+      <h2 id="stay-eat-title" class="stay-eat__title">{heading}</h2>
 
       <!-- Filter status: filled in by search.ts after a search -->
       <p class="stay-eat__status" data-filter-status hidden>
@@ -88,8 +100,7 @@ const groups: { id: string; title: string; items: Listing[]; bookLabel: string }
   /* ---------- Photo ---------- */
   .stay-eat__photo {
     margin: 0;
-    position: sticky;
-    top: var(--space-5);
+    position: static; /* stays in place; doesn't follow the scroll */
   }
   .stay-eat__photo img {
     width: 100%;

@@ -13,6 +13,38 @@ export interface Place {
   summary: string;
   image: string;
   imageAlt: string;
+  /** YouTube video id (the part after "watch?v="), played in the video pop-up. */
+  video?: string;
+  /** Other names for this place on the map (countries.ts), so clicking it
+      there scrolls to this card, e.g. "Angkor Wat" for "Angkor Temples". */
+  mapNames?: string[];
+}
+
+/** Text for one place in a country guide (matched to countries.ts by name). */
+export interface GuidePlaceText {
+  /** Region or city, shown under the name. */
+  area: string;
+  summary: string;
+  imageAlt: string;
+  /** YouTube video id. */
+  video?: string;
+}
+
+/** A real neighbourhood to stay in, or a real food spot / dish. */
+export interface GuideSpot {
+  name: string;
+  area: string;
+  detail: string;
+}
+
+/** The guide shown under the map when a country (other than Cambodia) is clicked. */
+export interface CountryGuide {
+  /** Same id as in countries.ts. */
+  id: string;
+  /** Keyed by the place name used in countries.ts. */
+  places: Record<string, GuidePlaceText>;
+  stay: GuideSpot[];
+  eat: GuideSpot[];
 }
 
 /** A country with a travel guide on the world map (hero). */
@@ -77,4 +109,23 @@ export interface SocialLink {
   handle: string;
   href: string;
   icon: "youtube" | "instagram" | "facebook";
+}
+
+/** A high-detail map for one country, shown when the map zooms in on it
+    (provinces, towns, rivers). Shapes come from src/data/geo/<file>.json. */
+export interface DetailMap {
+  /** Country id (as in countries.ts). */
+  countryId: string;
+  /** File name in src/data/geo/ (without .json). */
+  file: string;
+  /** Neighbour country ids also drawn in high detail, so borders line up. */
+  neighbours: string[];
+  /** Province name in the source data → name shown on the map. */
+  provinceNames: Record<string, string>;
+  /** Provinces too small to fit their name (shown names, not source names). */
+  hideProvinceLabels: string[];
+  /** Towns, most important first. [longitude, latitude] */
+  towns: { name: string; at: [number, number]; kind: "capital" | "city" | "town" }[];
+  /** Seas, rivers, lakes and neighbouring country names. [longitude, latitude] */
+  extraLabels: { text: string; at: [number, number]; kind: "water" | "sea" | "country" }[];
 }

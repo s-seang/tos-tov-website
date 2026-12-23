@@ -1,0 +1,39 @@
+---
+/* =============================================================
+   HOTELS PAGE (/hotels)
+   1. Search bar (province, date, people) for Cambodia
+   2. Bookable hotels in Cambodia (sample listings, listings.ts)
+   3. Best areas to stay in the other countries (guides.ts)
+   ============================================================= */
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import PageHero from "@/components/PageHero.astro";
+import SearchBar from "@/components/SearchBar.astro";
+import StayAndEat from "@/components/StayAndEat.astro";
+import WorldSpots from "@/components/WorldSpots.astro";
+import Footer from "@/components/Footer.astro";
+import BookingDialog from "@/components/BookingDialog.astro";
+---
+
+<BaseLayout title="Hotels · Tos Tov" description="Book a hotel in Cambodia, and find the best areas to stay in 12 more countries.">
+  <main>
+    <PageHero
+      title="Hotels"
+      subtitle="Book a room in Cambodia, and find the best areas to stay everywhere else."
+      image="/images/koh-rong-sanloem.jpg"
+      focus="center 55%"
+    >
+      <SearchBar kind="stay" />
+    </PageHero>
+
+    <StayAndEat only="stay" />
+    <WorldSpots kind="stay" />
+  </main>
+
+  <Footer />
+  <BookingDialog />
+</BaseLayout>
+
+<script>
+  import "@/scripts/search";
+  import "@/scripts/booking";
+</script>

@@ -3,14 +3,19 @@
    HEADER
    Sits on top of the hero photo:
    [ Khmer logo ]      [ icon nav pill ]      [ language switch ]
+   Each icon is its own page (src/pages/); the current one is
+   highlighted (aria-current="page").
    ============================================================= */
 import Icon from "./Icon.astro";
 import { navItems, site } from "@/data/site";
+
+// "/hotels/" and "/hotels" both count as the Hotels page
+const here = Astro.url.pathname.replace(/\/$/, "") || "/";
 ---
 
 <header class="header">
   <!-- ---------- Logo ---------- -->
-  <a class="header__logo" href="#top" aria-label={`${site.name} home`}>
+  <a class="header__logo" href="/" aria-label={`${site.name} home`}>
     <span class="header__logo-khmer" lang="km">{site.nameKhmer}</span>
     <span class="header__logo-latin">{site.name.toLowerCase()}</span>
   </a>
@@ -19,7 +24,12 @@ import { navItems, site } from "@/data/site";
   <nav class="header__nav" aria-label="Main">
     {
       navItems.map((item) => (
-        <a class="header__nav-link" href={item.href} title={item.label}>
+        <a
+          class="header__nav-link"
+          href={item.href}
+          title={item.label}
+          aria-current={item.href === here ? "page" : undefined}
+        >
           <Icon name={item.icon} />
           <span class="visually-hidden">{item.label}</span>
         </a>
@@ -66,24 +76,33 @@ import { navItems, site } from "@/data/site";
   }
 
   /* ---------- Nav pill ---------- */
+  /* Apple-style menu bar: 44 pt buttons, 4 pt inset, nested corners */
   .header__nav {
     display: flex;
-    gap: var(--space-1);
-    padding: var(--space-1) var(--space-3);
-    background: rgb(255 255 255 / 0.22);
-    border: 1px solid rgb(255 255 255 / 0.35);
-    border-radius: var(--radius-sm);
-    backdrop-filter: blur(6px);
+    gap: var(--control-gap);
+    padding: var(--control-gap);
+    background: rgb(255 255 255 / 0.18);
+    border: 0.5px solid rgb(255 255 255 / 0.4);
+    border-radius: var(--radius-group);
+    backdrop-filter: blur(20px) saturate(160%);
+    -webkit-backdrop-filter: blur(20px) saturate(160%);
+    box-shadow: 0 8px 24px -12px rgb(0 0 0 / 0.4);
   }
   .header__nav-link {
     display: grid;
     place-items: center;
-    width: 2.5rem;
-    height: 2.5rem;
-    border-radius: var(--radius-sm);
+    width: var(--tap);
+    height: var(--tap);
+    border-radius: var(--radius-control);
+    transition: background-color 0.15s ease;
   }
   .header__nav-link:hover {
     background: rgb(255 255 255 / 0.2);
+  }
+  /* The page you are on */
+  .header__nav-link[aria-current="page"] {
+    background: rgb(255 255 255 / 0.32);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.5);
   }
 
   /* ---------- Language switch ---------- */
@@ -93,7 +112,10 @@ import { navItems, site } from "@/data/site";
     gap: var(--space-1);
   }
   .header__lang button {
-    padding: var(--space-1) var(--space-2);
+    min-width: var(--tap);
+    min-height: var(--tap);
+    padding: 0 var(--space-2);
+    border-radius: var(--radius-control);
     background: none;
     border: 0;
     color: var(--color-white);

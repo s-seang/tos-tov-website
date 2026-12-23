@@ -9,6 +9,12 @@
 import Icon from "./Icon.astro";
 import { provinces } from "@/data/places";
 
+interface Props {
+  /** Which tab starts selected (the Restaurants page starts on "eat"). */
+  kind?: "stay" | "eat";
+}
+const { kind = "stay" } = Astro.props;
+
 // Today's date in YYYY-MM-DD so the date picker can't go into the past.
 const today = new Date().toISOString().slice(0, 10);
 ---
@@ -18,11 +24,11 @@ const today = new Date().toISOString().slice(0, 10);
   <fieldset class="search__tabs">
     <legend class="visually-hidden">What are you looking for?</legend>
     <label class="search__tab">
-      <input type="radio" name="kind" value="stay" checked />
+      <input type="radio" name="kind" value="stay" checked={kind === "stay"} />
       <Icon name="bed" size={18} /> Hotels
     </label>
     <label class="search__tab">
-      <input type="radio" name="kind" value="eat" />
+      <input type="radio" name="kind" value="eat" checked={kind === "eat"} />
       <Icon name="bowl" size={18} /> Restaurants
     </label>
   </fieldset>
@@ -74,10 +80,11 @@ const today = new Date().toISOString().slice(0, 10);
     display: inline-flex;
     align-items: center;
     gap: var(--space-2);
+    min-height: var(--tap);
     padding: var(--space-2) var(--space-4);
     background: rgb(20 35 28 / 0.55);
     color: var(--color-white);
-    border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+    border-radius: var(--radius-control) var(--radius-control) 0 0;
     font-size: var(--text-sm);
     font-weight: 500;
     cursor: pointer;
@@ -104,7 +111,7 @@ const today = new Date().toISOString().slice(0, 10);
     align-items: end;
     padding: var(--space-4);
     background: var(--color-sandstone);
-    border-radius: 0 var(--radius-sm) var(--radius-sm) var(--radius-sm);
+    border-radius: 0 var(--radius-control) var(--radius-control) var(--radius-control);
     box-shadow: var(--shadow-card);
   }
   .search__field {
@@ -125,7 +132,7 @@ const today = new Date().toISOString().slice(0, 10);
     padding: 0 0.6rem;
     background: var(--color-white);
     border: 1px solid var(--color-line);
-    border-radius: var(--radius-sm);
+    border-radius: var(--radius-control);
   }
   .search__submit {
     height: 2.75rem;

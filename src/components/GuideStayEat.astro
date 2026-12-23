@@ -1,0 +1,171 @@
+---
+/* =============================================================
+   WHERE TO STAY & EAT (country guides)
+   Same look as StayAndEat.astro, but with real neighbourhoods
+   and real food spots instead of bookable listings (no partners
+   outside Cambodia yet). Edit the text in src/data/guides.ts.
+   ============================================================= */
+import type { GuideSpot } from "@/types";
+
+interface Props {
+  countryName: string;
+  image: string;
+  imageAlt: string;
+  stay: GuideSpot[];
+  eat: GuideSpot[];
+  idPrefix: string;
+}
+
+const { countryName, image, imageAlt, stay, eat, idPrefix } = Astro.props;
+const titleId = `${idPrefix}-stay-eat-title`;
+const groups = [
+  { title: "Where to stay", note: "Best areas to book a hotel", items: stay },
+  { title: "Where to eat", note: "Food streets, markets and dishes to try", items: eat },
+];
+---
+
+<section class="guide-stay" aria-labelledby={titleId}>
+  <div class="container guide-stay__inner">
+    <!-- ---------- Photo column ---------- -->
+    <figure class="guide-stay__photo">
+      <img src={image} alt={imageAlt} loading="lazy" />
+    </figure>
+
+    <!-- ---------- Lists column ---------- -->
+    <div>
+      <h2 id={titleId} class="guide-stay__title">Stay &amp; eat in {countryName}</h2>
+      <p class="guide-stay__intro">
+        Booking is open for Cambodia. Elsewhere, here is where to base yourself and what to eat.
+      </p>
+
+      {
+        groups.map((group) => (
+          <div class="guide-stay__group">
+            <h3 class="guide-stay__group-title">
+              {group.title} <span>{group.note}</span>
+            </h3>
+            <ul class="guide-stay__list">
+              {group.items.map((item) => (
+                <li class="guide-stay__item">
+                  <p class="guide-stay__name">{item.name}</p>
+                  <p class="guide-stay__area">{item.area}</p>
+                  <p class="guide-stay__detail">{item.detail}</p>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))
+      }
+    </div>
+  </div>
+</section>
+
+<style>
+  .guide-stay {
+    padding-block: var(--space-8);
+    background: var(--color-sandstone);
+  }
+  .guide-stay__inner {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    gap: var(--space-7);
+    align-items: start;
+  }
+
+  /* ---------- Photo ---------- */
+  .guide-stay__photo {
+    margin: 0;
+    position: static; /* stays in place; doesn't follow the scroll */
+  }
+  .guide-stay__photo img {
+    width: 100%;
+    aspect-ratio: 3 / 4;
+    object-fit: cover;
+  }
+
+  /* ---------- Titles ---------- */
+  .guide-stay__title {
+    font-family: var(--font-display);
+    font-weight: 400;
+    font-size: var(--text-xl);
+    letter-spacing: 0.03em;
+  }
+  .guide-stay__intro {
+    margin-top: var(--space-2);
+    color: var(--color-ink-muted);
+  }
+  .guide-stay__group {
+    margin-top: var(--space-6);
+  }
+  .guide-stay__group-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-2) var(--space-3);
+    padding-bottom: var(--space-2);
+    font-size: var(--text-md);
+    font-weight: 600;
+    border-bottom: 2px solid var(--color-ink);
+  }
+  .guide-stay__group-title span {
+    font-size: var(--text-sm);
+    font-weight: 400;
+    color: var(--color-ink-muted);
+  }
+
+  /* ---------- One row ---------- */
+  .guide-stay__list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .guide-stay__item {
+    display: grid;
+    grid-template-columns: minmax(10rem, 1fr) 2fr;
+    grid-template-areas:
+      "name detail"
+      "area detail";
+    column-gap: var(--space-5);
+    padding-block: var(--space-4);
+    border-bottom: 1px solid var(--color-line);
+  }
+  .guide-stay__name {
+    grid-area: name;
+    font-weight: 600;
+  }
+  .guide-stay__area {
+    grid-area: area;
+    font-size: var(--text-sm);
+    color: var(--color-ink-muted);
+  }
+  .guide-stay__detail {
+    grid-area: detail;
+    font-size: var(--text-sm);
+    line-height: 1.6;
+  }
+
+  /* ---------- Mobile ---------- */
+  @media (max-width: 860px) {
+    .guide-stay__inner {
+      grid-template-columns: 1fr;
+    }
+    .guide-stay__photo {
+      position: static;
+    }
+    .guide-stay__photo img {
+      aspect-ratio: 16 / 9;
+    }
+  }
+  @media (max-width: 560px) {
+    .guide-stay__item {
+      grid-template-columns: 1fr;
+      grid-template-areas:
+        "name"
+        "area"
+        "detail";
+    }
+    .guide-stay__detail {
+      margin-top: var(--space-2);
+    }
+  }
+</style>

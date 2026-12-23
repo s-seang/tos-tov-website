@@ -3,6 +3,9 @@
    Triggered by:
    1. Submitting the search bar in the hero
    2. Clicking "Hotels in …" on a featured card
+   3. Opening /hotels?province=Kep (or /restaurants?…)
+   On the Hotels page only the hotel list exists: searching for
+   restaurants goes to the Restaurants page, and the other way round.
    ============================================================= */
 import type { BookingKind } from "@/types";
 
@@ -60,6 +63,13 @@ form?.addEventListener("submit", (event) => {
   const province = String(data.get("province") ?? "");
   const kind = (data.get("kind") as BookingKind | null) ?? "stay";
 
+  // This page has no list of that kind: go to the page that does
+  if (!document.querySelector(`[data-group="${kind}"]`)) {
+    const page = kind === "stay" ? "/hotels" : "/restaurants";
+    location.href = province ? `${page}?province=${encodeURIComponent(province)}` : page;
+    return;
+  }
+
   filterByProvince(province);
   showResults(kind);
 });
@@ -77,6 +87,14 @@ document.querySelectorAll<HTMLButtonElement>("[data-find-province]").forEach((bu
     showResults("stay");
   });
 });
+
+/* ---------- 3. Province in the address ---------- */
+const startProvince = new URLSearchParams(location.search).get("province");
+if (startProvince && section) {
+  const select = form?.querySelector<HTMLSelectElement>('select[name="province"]');
+  if (select) select.value = startProvince;
+  filterByProvince(startProvince);
+}
 
 /* ---------- "Show all of Cambodia" ---------- */
 clearButton?.addEventListener("click", () => {

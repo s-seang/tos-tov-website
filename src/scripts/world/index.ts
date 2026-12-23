@@ -2,15 +2,17 @@
    WORLD MAP — MAIN
    Connects the pieces:
    - tooltip.ts  hover card on the world map
-   - zoom.ts     zooms the map onto a country, place dots + photos
+   - zoom.ts     zooms the map onto a country, place pins + photo strip
    - backdrop.ts the hero background photo
+   - ../guide.ts the country guide under the hero
    Open:  click a country (or Enter on a dot)
-   Close: "← World map", click outside the country's places, or Esc
+   Close: "← All countries", click the sea / outside the map, or Esc
    ============================================================= */
 import { countryFrom, worldMap } from "./data";
 import { hideTooltip } from "./tooltip";
 import { zoomIn, zoomOut } from "./zoom";
 import { showBackdrop, hideBackdrop } from "./backdrop";
+import { showGuide } from "../guide";
 
 /** The country that is open (null = whole world). */
 let current: string | null = null;
@@ -33,6 +35,7 @@ function openCountry(id: string, name: string): void {
   hideTooltip();
   setSelected(id);
   showBackdrop(id);
+  showGuide(id);
   zoomIn(id, name);
 }
 
@@ -62,18 +65,26 @@ function closeCountry(): void {
   current = null;
   setSelected(null);
   hideBackdrop();
+  showGuide(null);
   zoomOut();
   lastTrigger?.focus?.({ preventScroll: true });
 }
 
-// "← World map" button
+// "← All countries" button
 document.querySelector("[data-zoom-back]")?.addEventListener("click", closeCountry);
 
-// Click anywhere else (sea, page). Clicks on a country switch to it;
-// clicks on the places or the country name keep it open.
+// "Explore Cambodia" (shown for countries without a guide)
+document.querySelectorAll<HTMLButtonElement>("[data-open-country]").forEach((button) => {
+  button.addEventListener("click", () => openCountry(button.dataset.openCountry ?? "", ""));
+});
+
+// Click the sea / empty space in the map area. Clicks on a country switch
+// to it; clicks on the places or the country name keep it open. Clicks
+// further down the page (the country guide, videos) never close it.
 document.addEventListener("click", (event) => {
+  if (!(event.target instanceof Element) || !event.target.closest("[data-explorer]")) return;
   if (countryFrom(event.target)) return;
-  if (event.target instanceof Element && event.target.closest("[data-zoom-ui]")) return;
+  if (event.target.closest("[data-zoom-ui]")) return;
   closeCountry();
 });
 
@@ -81,3 +92,17 @@ document.addEventListener("click", (event) => {
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && !document.querySelector("dialog[open]")) closeCountry();
 });
+
+/* =============================================================
+   OPEN FROM THE ADDRESS: /?country=392 opens Japan
+   (used by "Open on map" on the Search page)
+   ============================================================= */
+const startId = new URLSearchParams(location.search).get("country");
+if (startId) {
+  const target = worldMap?.querySelector<SVGElement>(`.map__countries [data-id="${CSS.escape(startId)}"]`);
+  if (target) {
+    lastTrigger = worldMap?.querySelector<SVGElement>(`.marker[data-id="${CSS.escape(startId)}"]`) ?? null;
+    worldMap?.scrollIntoView({ block: "center" });
+    openCountry(startId, target.dataset.name ?? "");
+  }
+}

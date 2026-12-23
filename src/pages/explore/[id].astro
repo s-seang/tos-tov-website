@@ -1,0 +1,48 @@
+---
+/* =============================================================
+   PLACE PAGE (/explore/<id>)
+   One page per place in src/data/explore.ts, built at build
+   time. The layout is the reusable PlaceDetail component.
+   ============================================================= */
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import PageHero from "@/components/PageHero.astro";
+import PlaceDetail from "@/components/explore/PlaceDetail.astro";
+import Footer from "@/components/Footer.astro";
+import { coverOf, explorePlaces, type ExplorePlace } from "@/data/explore";
+
+export function getStaticPaths() {
+  return explorePlaces.map((place) => ({ params: { id: place.id }, props: { place } }));
+}
+
+interface Props {
+  place: ExplorePlace;
+}
+
+const { place } = Astro.props;
+const where = [place.city, place.country].filter((v, i, all) => all.indexOf(v) === i).join(", ");
+---
+
+<BaseLayout title={`${place.name} · Tos Tov`} description={place.tagline}>
+  <main>
+    <PageHero title={place.name} subtitle={`${place.category} · ${where}`} image={coverOf(place).src}>
+      <a class="back" href="/#explore-title">← Back to Explore the World</a>
+    </PageHero>
+    <PlaceDetail place={place} />
+  </main>
+  <Footer />
+</BaseLayout>
+
+<script>
+  import "@/scripts/placeDetail";
+</script>
+
+<style>
+  .back {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--tap);
+    margin-top: var(--space-3);
+    color: var(--color-white);
+    font-weight: 600;
+  }
+</style>

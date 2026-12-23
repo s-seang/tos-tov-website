@@ -23,7 +23,7 @@ export const countries: Country[] = [
     name: "Cambodia",
     image: "/images/angkor-wat.jpg",
     imageAlt: "Angkor Wat reflected in a lotus pond",
-    backdrop: "/images/angkor-wat.jpg",
+    backdrop: "/images/angkor-wat-golden.jpg",
     tagline: "Angkor temples, islands and river towns",
     summary:
       "Home of Angkor Wat, the world's largest religious monument. Pair the temples of Siem Reap with the riverside capital and the quiet south coast.",

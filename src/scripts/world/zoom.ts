@@ -1,25 +1,29 @@
 /* =============================================================
    MAP ZOOM
-   When a country is opened, the world map itself zooms in on it
-   (no card). Then:
-   1. place dots are drawn on the map, each joined by a thin
-      line to its name beside the country
-   2. hovering, focusing or tapping a place shows its photo
+   When a country is opened, the world map itself zooms in on it.
+   Then:
+   1. each place gets a pin on the map (name beside it when
+      there is room)
+   2. a strip of photo cards shows every place
+   Pins and cards are linked: hover / focus / tap one and the
+   other lights up. Clicking a card jumps to that place's photo
+   and video in the country guide below (scripts/guide.ts).
    Markup + styles: components/world/WorldExplorer.astro
    ============================================================= */
 import { countryData, worldMap, type PlaceInfo } from "./data";
+import { goToPlace } from "../guide";
 
 /* ---------- Grab the elements we need ---------- */
 const frame = document.querySelector<HTMLElement>("[data-map-frame]");
-const spots = document.querySelector<HTMLElement>("[data-map-spots]");
-const leaders = document.querySelector<SVGSVGElement>("[data-map-leaders]");
+const pins = document.querySelector<HTMLElement>("[data-map-pins]");
+const mapLabels = document.querySelector<HTMLElement>("[data-map-labels]");
 const head = document.querySelector<HTMLElement>("[data-zoom-head]");
 const nameEl = document.querySelector<HTMLElement>("[data-zoom-name]");
 const taglineEl = document.querySelector<HTMLElement>("[data-zoom-tagline]");
-const pop = document.querySelector<HTMLElement>("[data-place-pop]");
-const popImg = document.querySelector<HTMLImageElement>("[data-place-pop-img]");
-const popName = document.querySelector<HTMLElement>("[data-place-pop-name]");
-const popKind = document.querySelector<HTMLElement>("[data-place-pop-kind]");
+const strip = document.querySelector<HTMLElement>("[data-place-strip]");
+const stripList = document.querySelector<HTMLElement>("[data-strip-list]");
+const stripEmpty = document.querySelector<HTMLElement>("[data-strip-empty]");
+const stripEmptyName = document.querySelector<HTMLElement>("[data-strip-empty-name]");
 
 /* =============================================================
    1. VIEW (the part of the map that is visible = SVG viewBox)
@@ -34,30 +38,50 @@ interface View {
 const [hx, hy, hw, hh] = (worldMap?.getAttribute("viewBox") ?? "0 0 960 470").split(" ").map(Number);
 /** The whole world (the map's starting view). */
 const home: View = { x: hx, y: hy, w: hw, h: hh };
-/** Width ÷ height of the map; every zoomed view keeps it so nothing stretches. */
-const RATIO = hw / hh;
 
 let view: View = { ...home };
 let frameId = 0;
+/** The open country (null = whole world). */
+let currentId: string | null = null;
 
 function setView(v: View): void {
   view = v;
   worldMap?.setAttribute("viewBox", `${v.x} ${v.y} ${v.w} ${v.h}`);
 }
 
-/** The area to show for a country (from data-box, made at build time). */
+/** Pixels at the top / bottom of the map covered by the name and the photo strip.
+    (On small screens they sit outside the map, so nothing is covered.) */
+function coveredEdges(): { top: number; bottom: number } {
+  const overlays = (el: HTMLElement | null) =>
+    el && !el.hidden && getComputedStyle(el).position === "absolute";
+  return {
+    top: overlays(head) ? head!.offsetTop + head!.offsetHeight + 12 : 16,
+    bottom: overlays(strip) ? strip!.offsetHeight + 16 : 16,
+  };
+}
+
+/** The area to show so the country fills the free part of the map. */
 function viewFor(id: string): View {
+  if (!frame) return home;
   const source = worldMap?.querySelector<SVGPathElement>(`.map__countries path[data-id="${id}"]`);
-  const [x, y, w, h] = (source?.dataset.box ?? `${hx},${hy},${hw},${hh}`).split(",").map(Number);
+  const [x, y, w, h] =
+    countryData[id]?.box ?? (source?.dataset.box ?? `${hx},${hy},${hw},${hh}`).split(",").map(Number);
 
-  // Space around the country (more on top, where the name sits),
-  // a minimum size for tiny countries, then match the map's shape.
-  let viewW = Math.max(w * 1.5, 30);
-  let viewH = Math.max(h * 1.6, 30 / RATIO);
-  if (viewW / viewH < RATIO) viewW = viewH * RATIO;
-  else viewH = viewW / RATIO;
+  const W = frame.clientWidth;
+  const H = frame.clientHeight;
+  const { top, bottom } = coveredEdges();
+  const side = 32;
+  const freeW = Math.max(W - side * 2, 100);
+  const freeH = Math.max(H - top - bottom, 80);
 
-  return { x: x + w / 2 - viewW / 2, y: y + h * 0.45 - viewH / 2, w: viewW, h: viewH };
+  // Map units per pixel: the country (plus a margin) must fit the free area;
+  // tiny countries don't zoom in further than a 30-unit-wide view.
+  const scale = Math.max((w * 1.15) / freeW, (h * 1.15) / freeH, 30 / W);
+
+  // Country centre goes to the centre of the free area
+  const cx = x + w / 2;
+  const cy = y + h / 2;
+  return { x: cx - (W / 2) * scale, y: cy - (top + freeH / 2) * scale, w: W * scale, h: H * scale };
 }
 
 /* ---------- Smooth zoom between two views ----------
@@ -71,6 +95,7 @@ function animateTo(target: View, done?: () => void): void {
   const duration = reduceMotion ? 0 : 900;
   const start = performance.now();
   const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+  const ratio = target.w / target.h;
   const fromCx = from.x + from.w / 2;
   const fromCy = from.y + from.h / 2;
   const toCx = target.x + target.w / 2;
@@ -80,7 +105,7 @@ function animateTo(target: View, done?: () => void): void {
     const t = duration ? Math.min((now - start) / duration, 1) : 1;
     const k = ease(t);
     const w = from.w * (target.w / from.w) ** k;
-    const h = w / RATIO;
+    const h = w / ratio;
     const cx = fromCx + (toCx - fromCx) * k;
     const cy = fromCy + (toCy - fromCy) * k;
     setView({ x: cx - w / 2, y: cy - h / 2, w, h });
@@ -92,208 +117,272 @@ function animateTo(target: View, done?: () => void): void {
 }
 
 /* =============================================================
-   2. PLACES: dot + leader line + name (like an atlas callout)
-   Each place has a dot on its exact spot. Its name sits in a
-   column beside the country (left or right, whichever side the
-   place is on) and a thin line joins the two:
-
-        ● ─────╮
-                ╲______ Grand Canyon
-
-   Names in a column are spaced so they never overlap.
+   2. PINS (dots on the map)
    ============================================================= */
-const SVG_NS = "http://www.w3.org/2000/svg";
-const ROW = 30; // min px between two names in a column
-const GAP = 56; // px from the outermost dot to its name column
-const EDGE = 10; // px kept free at the frame edges
-const RUN = 16; // px of flat line before the name
+let places: PlaceInfo[] = [];
 
-/** Places on screen now (kept so the layout can be redone on resize). */
-let shown: PlaceInfo[] = [];
+function drawPins(): void {
+  if (!pins || !frame) return;
+  pins.replaceChildren();
 
-/** A place in frame pixels while laying out. */
-interface Spot {
-  place: PlaceInfo;
-  x: number;
-  y: number;
-  side: "left" | "right";
-  labelY: number;
-  /** Where the line ends (the photo opens here, over the name). */
-  endX: number;
-  label: HTMLButtonElement;
-}
+  places.forEach((place, i) => {
+    const left = ((place.xy[0] - view.x) / view.w) * 100;
+    const top = ((place.xy[1] - view.y) / view.h) * 100;
+    if (left < 0 || left > 100 || top < 0 || top > 100) return; // outside the view
 
-function drawPlaces(places: PlaceInfo[]): void {
-  if (!spots || !leaders || !frame) return;
-  shown = places;
-  spots.replaceChildren();
-  leaders.replaceChildren();
+    const pin = document.createElement("li");
+    pin.className = `pin pin--${place.kind}`;
+    pin.dataset.index = String(i);
+    pin.style.left = `${left}%`;
+    pin.style.top = `${top}%`;
+    pin.style.animationDelay = `${i * 0.06}s`;
 
-  const W = frame.clientWidth;
-  const H = frame.clientHeight;
-  leaders.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    const dot = document.createElement("span");
+    dot.className = "pin__dot";
+    const label = document.createElement("span");
+    label.className = "pin__label";
+    label.textContent = place.name;
+    pin.append(dot, label);
 
-  // Map units -> frame pixels; drop places outside the view
-  const items: Spot[] = [];
-  for (const place of places) {
-    const x = ((place.xy[0] - view.x) / view.w) * W;
-    const y = ((place.xy[1] - view.y) / view.h) * H;
-    if (x < 0 || x > W || y < 0 || y > H) continue;
-    items.push({ place, x, y, side: "right", labelY: y, endX: x, label: document.createElement("button") });
-  }
-  if (!items.length) return;
+    // Mouse: hover previews, click selects. (Keyboard + screen readers use the cards.)
+    pin.addEventListener("pointerenter", (e) => {
+      if (e.pointerType === "mouse") setHover(i, true);
+    });
+    pin.addEventListener("pointerleave", () => setHover(null));
+    pin.addEventListener("click", () => select(i, true));
 
-  // Left or right column: split around the middle of the places
-  const midX = items.reduce((sum, s) => sum + s.x, 0) / items.length;
-  items.forEach((s) => (s.side = items.length > 1 && s.x < midX ? "left" : "right"));
-
-  // Create the dots + name buttons (names first, so they can be measured)
-  items.forEach((s, i) => {
-    const dot = document.createElement("li");
-    dot.className = `spot spot--${s.place.kind}`;
-    dot.style.left = `${s.x}px`;
-    dot.style.top = `${s.y}px`;
-    dot.style.animationDelay = `${i * 0.06}s`;
-    dot.setAttribute("aria-hidden", "true");
-    // the dot itself also opens the photo (mouse only; keyboard uses the name)
-    dot.addEventListener("pointerenter", () => activate(s, i));
-    dot.addEventListener("pointerleave", () => deactivate(i));
-    spots.appendChild(dot);
-
-    const label = s.label;
-    label.type = "button";
-    label.className = `spot-label spot-label--${s.side}`;
-    label.textContent = s.place.name;
-    label.style.animationDelay = `${0.25 + i * 0.06}s`;
-    label.addEventListener("pointerenter", () => activate(s, i));
-    label.addEventListener("pointerleave", () => deactivate(i));
-    label.addEventListener("focus", () => activate(s, i));
-    label.addEventListener("blur", () => deactivate(i));
-    label.addEventListener("click", () => activate(s, i)); // tap on touch screens
-    const li = document.createElement("li");
-    li.className = `spot-label-row spot-label-row--${s.side}`;
-    li.appendChild(label);
-    spots.appendChild(li);
+    pins.appendChild(pin);
   });
 
-  // Keep names out of the country name block (top left)
-  const headRect = head && !head.hidden ? head.getBoundingClientRect() : null;
-  const frameRect = frame.getBoundingClientRect();
-  const headBottom = headRect ? headRect.bottom - frameRect.top + 8 : 0;
-  const headRight = headRect ? headRect.right - frameRect.left : 0;
+  placeLabels();
+  drawMapLabels();
+  render();
+}
 
-  for (const side of ["left", "right"] as const) {
-    const col = items.filter((s) => s.side === side).sort((a, b) => a.y - b.y);
-    if (!col.length) continue;
+/* =============================================================
+   2b. MAP NAMES for detailed countries (provinces, towns, seas)
+   Written after the pins, which keep priority. Labels come in
+   priority order (capital, cities, water, towns, provinces); each
+   one that would overlap something already placed is hidden.
+   ============================================================= */
+function drawMapLabels(): void {
+  if (!mapLabels || !frame || !pins) return;
+  mapLabels.replaceChildren();
+  const labels = currentId ? countryData[currentId]?.labels : undefined;
+  if (!labels?.length) return;
 
-    // Column x: just past the outermost dot on that side, kept inside the frame
-    const widest = Math.max(...col.map((s) => s.label.offsetWidth));
-    let colX =
-      side === "right" ? Math.max(...col.map((s) => s.x)) + GAP : Math.min(...col.map((s) => s.x)) - GAP;
-    colX =
-      side === "right"
-        ? Math.min(colX, W - EDGE - widest)
-        : Math.max(colX, EDGE + widest);
+  const area = frame.getBoundingClientRect();
+  const { top, bottom } = coveredEdges();
+  const taken: DOMRect[] = [];
+  pins.classList.add("is-measuring");
+  pins.querySelectorAll<HTMLElement>(".pin__dot, .pin:not(.pin--compact) .pin__label").forEach((el) =>
+    taken.push(el.getBoundingClientRect()),
+  );
+  pins.classList.remove("is-measuring");
 
-    // Name heights: start at each dot's height, push down to avoid overlaps,
-    // then pull the stack back up if it runs off the bottom.
-    const top = side === "left" && colX - widest < headRight ? Math.max(EDGE, headBottom) : EDGE;
-    let y = -Infinity;
-    col.forEach((s) => {
-      s.labelY = Math.max(s.y, y + ROW, top + ROW / 2);
-      y = s.labelY;
+  const pad = 3;
+  const clashes = (r: DOMRect) =>
+    r.left < area.left + 6 ||
+    r.right > area.right - 6 ||
+    r.top < area.top + top - 8 ||
+    r.bottom > area.bottom - bottom + 8 ||
+    taken.some((t) => r.left < t.right + pad && r.right + pad > t.left && r.top < t.bottom + pad && r.bottom + pad > t.top);
+
+  labels.forEach((label, i) => {
+    const left = ((label.xy[0] - view.x) / view.w) * 100;
+    const top = ((label.xy[1] - view.y) / view.h) * 100;
+    if (left < -5 || left > 105 || top < -5 || top > 105) return;
+
+    const li = document.createElement("li");
+    li.className = `ml--${label.kind}`;
+    li.textContent = label.text;
+    li.style.left = `${left}%`;
+    li.style.top = `${top}%`;
+    li.style.animationDelay = `${0.1 + Math.min(i, 20) * 0.02}s`;
+    mapLabels.appendChild(li);
+
+    // Towns try their name right of the dot, then left, above, below
+    const sides = /town|city|capital/.test(label.kind) ? ["right", "left", "up", "down"] : ["centre"];
+    for (const side of sides) {
+      li.classList.toggle("ml--left", side === "left");
+      li.classList.toggle("ml--up", side === "up");
+      li.classList.toggle("ml--down", side === "down");
+      const r = li.getBoundingClientRect();
+      if (!clashes(r)) {
+        taken.push(r);
+        return;
+      }
+    }
+    // The capital always shows (on the right). Place names it covers
+    // step aside: their pin shows the dot only (name on hover + in the strip).
+    if (label.kind === "capital") {
+      li.classList.remove("ml--left", "ml--up", "ml--down");
+      const r = li.getBoundingClientRect();
+      pins.querySelectorAll<HTMLElement>(".pin:not(.pin--compact)").forEach((pin) => {
+        const t = pin.querySelector<HTMLElement>(".pin__label")!.getBoundingClientRect();
+        if (r.left < t.right && r.right > t.left && r.top < t.bottom && r.bottom > t.top) pin.classList.add("pin--compact");
+      });
+      taken.push(r);
+      return;
+    }
+    li.classList.add("ml--hidden");
+  });
+}
+
+/* ---------- Names beside the pins, only where they fit ----------
+   Try right of the pin, then left. If both sides hit another
+   name, the map edge or the covered top/bottom, show the dot
+   only (the full name is on the card and shows on hover). */
+function placeLabels(): void {
+  if (!pins || !frame) return;
+  // Measure at full size (the pins are still popping in)
+  pins.classList.add("is-measuring");
+
+  const area = frame.getBoundingClientRect();
+  const { top, bottom } = coveredEdges();
+  const dots = new Map<HTMLElement, DOMRect>();
+  pins.querySelectorAll<HTMLElement>(".pin").forEach((pin) => {
+    dots.set(pin, pin.querySelector<HTMLElement>(".pin__dot")!.getBoundingClientRect());
+  });
+  const labels: DOMRect[] = [];
+  const hits = (a: DOMRect, b: DOMRect) =>
+    a.left < b.right + 4 && a.right + 4 > b.left && a.top < b.bottom && a.bottom > b.top;
+
+  const blocked = (r: DOMRect, own: HTMLElement) =>
+    r.left < area.left + 4 ||
+    r.right > area.right - 4 ||
+    r.top < area.top + top - 12 ||
+    r.bottom > area.bottom - bottom + 12 ||
+    labels.some((t) => hits(r, t)) ||
+    [...dots].some(([pin, d]) => pin !== own && hits(r, d));
+
+  pins.querySelectorAll<HTMLElement>(".pin").forEach((pin) => {
+    const label = pin.querySelector<HTMLElement>(".pin__label")!;
+    pin.classList.remove("pin--left", "pin--compact");
+    for (const side of ["right", "left"] as const) {
+      pin.classList.toggle("pin--left", side === "left");
+      const rect = label.getBoundingClientRect();
+      if (!blocked(rect, pin)) {
+        labels.push(rect);
+        return;
+      }
+    }
+    pin.classList.remove("pin--left");
+    pin.classList.add("pin--compact"); // dot only; name appears when active
+  });
+
+  pins.classList.remove("is-measuring");
+}
+
+/* =============================================================
+   3. PHOTO STRIP (one card per place)
+   ============================================================= */
+function fillStrip(countryName: string, hasGuide: boolean): void {
+  if (!stripList || !stripEmpty) return;
+  stripList.replaceChildren();
+  stripEmpty.hidden = hasGuide;
+  stripList.hidden = !hasGuide;
+  if (stripEmptyName) stripEmptyName.textContent = countryName;
+
+  places.forEach((place, i) => {
+    const li = document.createElement("li");
+    li.style.animationDelay = `${0.05 + i * 0.05}s`;
+
+    const card = document.createElement("button");
+    card.type = "button";
+    card.className = `place-card place-card--${place.kind}`;
+    card.dataset.placeIndex = String(i);
+    card.setAttribute("aria-pressed", "false");
+    const kind = place.kind === "gem" ? "Hidden gem" : "Famous sight";
+    card.setAttribute("aria-label", `${place.name}, ${kind}. Show photo and video below`);
+
+    const photo = document.createElement("span");
+    photo.className = "place-card__photo";
+    if (place.image) {
+      const img = document.createElement("img");
+      img.src = place.image;
+      img.alt = "";
+      img.decoding = "async";
+      img.addEventListener("load", () => img.classList.add("is-loaded"));
+      photo.appendChild(img);
+    }
+
+    const body = document.createElement("span");
+    body.className = "place-card__body";
+    body.innerHTML = `<span class="place-card__dot"></span><span class="place-card__text"><span class="place-card__name"></span><span class="place-card__kind"></span></span>`;
+    body.querySelector(".place-card__name")!.textContent = place.name;
+    body.querySelector(".place-card__kind")!.textContent = kind;
+
+    card.append(photo, body);
+    card.addEventListener("pointerenter", (e) => {
+      if (e.pointerType === "mouse") setHover(i);
     });
-    const over = col[col.length - 1].labelY - (H - EDGE - ROW / 2);
-    if (over > 0) col.forEach((s) => (s.labelY = Math.max(top + ROW / 2, s.labelY - over)));
-
-    col.forEach((s, k) => {
-      // Name button
-      s.label.parentElement!.style.left = `${colX}px`;
-      s.label.parentElement!.style.top = `${s.labelY}px`;
-
-      // Leader line: dot -> bend -> flat run -> name
-      const bendX = side === "right" ? colX - RUN : colX + RUN;
-      const end = side === "right" ? colX - 4 : colX + 4;
-      s.endX = end;
-      const line = document.createElementNS(SVG_NS, "polyline");
-      line.setAttribute("points", `${s.x},${s.y} ${bendX},${s.labelY} ${end},${s.labelY}`);
-      line.setAttribute("class", "leader");
-      line.style.animationDelay = `${0.1 + k * 0.06}s`;
-      line.dataset.index = String(items.indexOf(s));
-      leaders.appendChild(line);
+    card.addEventListener("pointerleave", () => setHover(null));
+    card.addEventListener("focus", () => setHover(i));
+    card.addEventListener("blur", () => setHover(null));
+    // Click: keep it lit on the map and jump to its photo + video in the guide below
+    card.addEventListener("click", () => {
+      selected = i;
+      render();
+      goToPlace(place.name);
     });
+
+    li.appendChild(card);
+    stripList.appendChild(li);
+  });
+}
+
+/* =============================================================
+   4. LINKING PINS + CARDS
+   hover   = what the pointer / keyboard is on right now
+   selected = what was last tapped / clicked (stays lit)
+   ============================================================= */
+let hover: number | null = null;
+let selected: number | null = null;
+
+function setHover(i: number | null, fromPin = false): void {
+  hover = i;
+  render();
+  if (i !== null && fromPin) cardFor(i)?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" });
+}
+
+function select(i: number, fromPin = false): void {
+  selected = selected === i ? null : i; // tap again to clear
+  render();
+  if (selected !== null && fromPin) {
+    cardFor(selected)?.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
   }
 }
 
-/** Highlight a place (its line + name) and show its photo. */
-function activate(s: Spot, i: number): void {
-  leaders?.querySelector(`[data-index="${i}"]`)?.classList.add("is-active");
-  s.label.classList.add("is-active");
-  showPop(s.place, s.endX, s.labelY, s.side); // the photo opens at the end of the line
-}
-function deactivate(i: number): void {
-  leaders?.querySelector(`[data-index="${i}"]`)?.classList.remove("is-active");
-  spots?.querySelectorAll(".spot-label")[i]?.classList.remove("is-active");
-  hidePop();
+function cardFor(i: number): HTMLElement | null {
+  return stripList?.querySelector<HTMLElement>(`[data-place-index="${i}"]`) ?? null;
 }
 
-// Redo the layout when the window size changes (pixel positions go stale)
+function render(): void {
+  const active = hover ?? selected;
+  pins?.classList.toggle("has-active", active !== null);
+  stripList?.classList.toggle("has-active", active !== null);
+  pins?.querySelectorAll<HTMLElement>(".pin").forEach((pin) => {
+    pin.classList.toggle("is-active", Number(pin.dataset.index) === active);
+  });
+  stripList?.querySelectorAll<HTMLElement>(".place-card").forEach((card) => {
+    const i = Number(card.dataset.placeIndex);
+    card.classList.toggle("is-active", i === active);
+    card.setAttribute("aria-pressed", String(i === selected));
+  });
+}
+
+/* ---------- Redo the layout when the window size changes ---------- */
 let resizeTimer = 0;
 window.addEventListener("resize", () => {
   clearTimeout(resizeTimer);
   resizeTimer = window.setTimeout(() => {
-    if (shown.length && frame?.classList.contains("is-zoomed")) drawPlaces(shown);
+    if (!currentId) return;
+    cancelAnimationFrame(frameId);
+    setView(viewFor(currentId));
+    drawPins(); // also redraws the map names
   }, 150);
 });
-
-/* =============================================================
-   3. PHOTO POP-UP (at the end of the leader line, over the name)
-   ============================================================= */
-function showPop(place: PlaceInfo, endX: number, endY: number, side: "left" | "right"): void {
-  if (!pop || !popName || !popKind || !popImg || !frame) return;
-
-  popName.textContent = place.name;
-  popKind.textContent = place.kind === "gem" ? "Hidden gem" : "Famous sight";
-  popKind.dataset.kind = place.kind;
-  if (place.image) {
-    // Fade the photo in once it is ready (no flash of the last place's photo)
-    if (popImg.getAttribute("src") !== place.image) {
-      popImg.classList.remove("is-loaded");
-      popImg.src = place.image;
-    }
-    popImg.hidden = false;
-    if (popImg.complete) popImg.classList.add("is-loaded");
-    else popImg.onload = () => popImg.classList.add("is-loaded");
-  } else {
-    popImg.hidden = true; // no photo yet: name only
-  }
-  pop.hidden = false;
-
-  // The photo starts where the line ends and grows outward (away from the
-  // country), centred on the line. Kept inside the map box.
-  const w = pop.offsetWidth;
-  const h = pop.offsetHeight;
-  const W = frame.clientWidth;
-  const H = frame.clientHeight;
-  let left = side === "right" ? endX : endX - w;
-  left = Math.min(Math.max(left, 0), W - w);
-  const top = Math.min(Math.max(endY - h / 2, 0), H - h);
-
-  pop.classList.toggle("place-pop--left", side === "left");
-  pop.style.left = `${left}px`;
-  pop.style.top = `${top}px`;
-}
-
-function hidePop(): void {
-  if (pop) pop.hidden = true;
-}
-
-/** Remove all dots, names and lines. */
-function clearPlaces(): void {
-  shown = [];
-  spots?.replaceChildren();
-  leaders?.replaceChildren();
-}
 
 /* =============================================================
    PUBLIC
@@ -302,31 +391,56 @@ function clearPlaces(): void {
 /** Zoom the map onto a country and show its places. */
 export function zoomIn(id: string, fallbackName: string): void {
   const country = countryData[id];
+  const name = country?.name ?? fallbackName;
+  currentId = id;
+  places = country?.places ?? [];
+  hover = null;
+  selected = null;
+  pins?.replaceChildren();
+  mapLabels?.replaceChildren();
+  // High-detail borders, provinces and rivers (WorldMap.astro) for countries that have them
+  if (worldMap) {
+    if (country?.labels?.length) worldMap.dataset.detailOn = id;
+    else delete worldMap.dataset.detailOn;
+  }
 
-  clearPlaces();
-  hidePop();
-
-  if (nameEl) nameEl.textContent = country?.name ?? fallbackName;
-  if (taglineEl) taglineEl.textContent = country?.tagline ?? "No travel guide here yet.";
+  // Fill in the name + strip first: the zoom leaves room for them
+  if (nameEl) nameEl.textContent = name;
+  if (taglineEl) {
+    taglineEl.textContent = country
+      ? `${country.tagline} · ${places.length} places`
+      : "No travel guide here yet";
+  }
+  fillStrip(name, Boolean(country));
   if (head) head.hidden = false;
+  if (strip) strip.hidden = false;
+  strip?.classList.remove("is-shown");
+  stripList?.scrollTo({ left: 0 });
 
   worldMap?.classList.add("is-zoomed");
   frame?.classList.add("is-zoomed");
 
-  // Start loading the place photos now, so the pop-ups open instantly
-  country?.places.forEach((p) => {
-    if (p.image) new Image().src = p.image;
+  animateTo(viewFor(id), () => {
+    drawPins();
+    strip?.classList.add("is-shown");
   });
-
-  animateTo(viewFor(id), () => drawPlaces(country?.places ?? []));
+  // Strip slides in as the zoom settles (not after it), so it feels like one move
+  window.setTimeout(() => strip?.classList.add("is-shown"), 450);
   nameEl?.focus({ preventScroll: true }); // screen readers announce the country
 }
 
 /** Zoom back out to the whole world. */
 export function zoomOut(): void {
-  clearPlaces();
-  hidePop();
+  currentId = null;
+  places = [];
+  pins?.replaceChildren();
+  mapLabels?.replaceChildren();
+  if (worldMap) delete worldMap.dataset.detailOn;
   if (head) head.hidden = true;
+  if (strip) {
+    strip.hidden = true;
+    strip.classList.remove("is-shown");
+  }
   frame?.classList.remove("is-zoomed");
 
   animateTo(home, () => worldMap?.classList.remove("is-zoomed"));

@@ -49,6 +49,13 @@
   --radius-lg: 14px;            /* large floating cards (country card) */
   --radius-pill: 999px;
 
+  /* Apple (iOS / macOS) sizing for controls */
+  --tap: 44px;                  /* minimum tap target: 44 × 44 pt (Human Interface Guidelines) */
+  --radius-control: 10px;       /* buttons, fields, menu items */
+  --control-gap: 4px;           /* padding between a control and the box around it */
+  /* Outer box radius = inner radius + gap, so the corners nest evenly */
+  --radius-group: calc(var(--radius-control) + var(--control-gap));
+
   /* ---------- Effects ---------- */
   --shadow-card: 0 18px 40px -24px rgb(20 35 28 / 0.55);
   --focus-ring: 0 0 0 3px var(--color-white), 0 0 0 5px var(--color-saffron);

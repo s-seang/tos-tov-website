@@ -1,0 +1,173 @@
+---
+/* =============================================================
+   EXPLORE CARD (reusable)
+   One place: photo, type, name, where, one line, price band.
+   The whole card links to the place's detail page
+   (/explore/<id>). Places with a video play a short, muted
+   preview when hovered with a mouse (scripts/explore.ts);
+   nothing loads until then, so the page stays fast.
+   The data-* attributes are what the filters read.
+   ============================================================= */
+import { areaOf, coverOf, firstVideo, TYPE_LABELS, type ExplorePlace } from "@/data/explore";
+
+interface Props {
+  place: ExplorePlace;
+}
+
+const { place } = Astro.props;
+const cover = coverOf(place);
+const preview = firstVideo(place);
+const where = [place.city !== place.country ? place.city : null, place.country].filter(Boolean).join(", ");
+---
+
+<li
+  class="ec"
+  data-explore-card
+  data-filters={place.filters.join(" ")}
+  data-country={place.country}
+  data-area={areaOf(place)}
+  data-price={place.price ?? "unknown"}
+  data-category={place.category}
+>
+  <a class="ec__link" href={`/explore/${place.id}`}>
+    <div class="ec__media" data-preview={preview?.id}>
+      <img class="ec__photo" src={cover.src} alt={cover.alt} loading="lazy" decoding="async" />
+      <span class="ec__type">{TYPE_LABELS[place.type]}</span>
+      {preview && <span class="ec__video" aria-hidden="true">▶ Video</span>}
+    </div>
+    <div class="ec__body">
+      <p class="ec__category">{place.category}</p>
+      <h3 class="ec__name">{place.name}</h3>
+      <p class="ec__where">{where}</p>
+      <p class="ec__line">{place.tagline}</p>
+      <p class="ec__price">{place.price ? (place.price === "free" ? "Free" : place.price) : "Price: see details"}</p>
+    </div>
+  </a>
+</li>
+
+<style>
+  .ec {
+    list-style: none;
+  }
+  .ec__link {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    overflow: hidden;
+    border-radius: var(--radius-lg);
+    background: var(--color-sandstone);
+    color: var(--color-ink);
+    text-decoration: none;
+    box-shadow: var(--shadow-card);
+    transition:
+      transform 0.3s ease,
+      box-shadow 0.3s ease;
+  }
+  .ec__link:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 26px 46px -26px rgb(10 22 18 / 0.7);
+  }
+  .ec__link:focus-visible {
+    border-radius: var(--radius-lg);
+  }
+
+  /* ---------- Photo (and hover video) ---------- */
+  .ec__media {
+    position: relative;
+    aspect-ratio: 4 / 3;
+    overflow: hidden;
+    background: var(--color-pond-deep);
+  }
+  .ec__photo {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  .ec__link:hover .ec__photo {
+    transform: scale(1.05);
+  }
+  /* The preview iframe is added by scripts/explore.ts */
+  .ec__media :global(iframe) {
+    position: absolute;
+    inset: 50% auto auto 50%;
+    width: 180%; /* oversize to hide YouTube's letterboxing + title bar */
+    height: 180%;
+    translate: -50% -50%;
+    border: 0;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.5s ease;
+  }
+  .ec__media :global(iframe.is-playing) {
+    opacity: 1;
+  }
+  .ec__type,
+  .ec__video {
+    position: absolute;
+    top: var(--space-3);
+    padding: 3px 10px;
+    border-radius: var(--radius-pill);
+    background: rgb(15 25 20 / 0.62);
+    color: var(--color-white);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    backdrop-filter: blur(6px);
+    z-index: 1;
+  }
+  .ec__type {
+    left: var(--space-3);
+  }
+  .ec__video {
+    right: var(--space-3);
+  }
+
+  /* ---------- Text ---------- */
+  .ec__body {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    padding: var(--space-4) var(--space-4) var(--space-4);
+  }
+  .ec__category {
+    font-size: var(--text-xs);
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--color-saffron-dark);
+  }
+  .ec__name {
+    margin-top: 2px;
+    font-family: var(--font-display);
+    font-weight: 400;
+    font-size: var(--text-md);
+    line-height: 1.2;
+  }
+  .ec__where {
+    margin-top: 2px;
+    font-size: var(--text-sm);
+    color: var(--color-ink-muted);
+  }
+  .ec__line {
+    margin-top: var(--space-2);
+    font-size: var(--text-sm);
+  }
+  .ec__price {
+    margin-top: auto;
+    padding-top: var(--space-3);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    color: var(--color-ink-muted);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ec__link,
+    .ec__photo {
+      transition: none;
+    }
+    .ec__link:hover,
+    .ec__link:hover .ec__photo {
+      transform: none;
+    }
+  }
+</style>

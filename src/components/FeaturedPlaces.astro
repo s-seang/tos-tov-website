@@ -2,16 +2,30 @@
 /* =============================================================
    FEATURED PLACES
    The row of 3 cards that overlaps the bottom of the hero.
-   Edit the cards in src/data/places.ts → featuredPlaces.
+   Cambodia: src/data/places.ts → featuredPlaces (default).
+   Country guides pass their own places + action="video".
    ============================================================= */
 import PlaceCard from "./PlaceCard.astro";
 import { featuredPlaces } from "@/data/places";
+import type { Place } from "@/types";
+
+interface Props {
+  places?: Place[];
+  action?: "hotels" | "video";
+  /** Makes the heading id unique when the section is used more than once. */
+  idPrefix?: string;
+  /** Visually hidden heading, read by screen readers. */
+  title?: string;
+}
+
+const { places = featuredPlaces, action = "hotels", idPrefix = "kh", title = "Top places to visit" } = Astro.props;
+const titleId = `${idPrefix}-featured-title`;
 ---
 
-<section class="featured container" aria-labelledby="featured-title">
-  <h2 id="featured-title" class="visually-hidden">Top places to visit</h2>
+<section class="featured container" aria-labelledby={titleId}>
+  <h2 id={titleId} class="visually-hidden">{title}</h2>
   <div class="featured__grid">
-    {featuredPlaces.map((place) => <PlaceCard place={place} />)}
+    {places.map((place) => <PlaceCard place={place} action={action} />)}
   </div>
 </section>
 

@@ -1,16 +1,25 @@
 ---
 /* =============================================================
-   WORLD MAP (the SVG itself)
+   WORLD MAP (the SVG itself), atlas style
+   - Blue ocean, every country in one of 6 atlas colours
+     (neighbours never share a colour, see lib/worldMap.ts).
    - Every country is a <path> with data-id + data-name, and
      data-box (the area the map zooms to on click).
-   - Countries that have a guide get the class "country--guide"
-     and a saffron dot (marker) on their main sight.
+   - Country + ocean names on the world view (hidden when zoomed).
+   - Detail layers (src/data/detail/): high-detail borders,
+     provinces, rivers and lakes for one country, shown only while
+     zoomed in on it. Their labels are drawn by scripts/world/zoom.ts.
+   - Countries with a guide get a saffron dot (marker).
    Hover/click behaviour lives in src/scripts/world/.
    ============================================================= */
-import { getCountryShapes, projectPoint, MAP_WIDTH, MAP_HEIGHT } from "@/lib/worldMap";
+import { getCountryShapes, getDetailLayer, projectPoint, shortName, OCEAN_LABELS, MAP_WIDTH, MAP_HEIGHT } from "@/lib/worldMap";
 import { countries, countriesById } from "@/data/countries";
+import { detailMaps } from "@/data/detail/cambodia";
 
 const shapes = getCountryShapes();
+const details = detailMaps.map(getDetailLayer);
+// Countries drawn again in a detail layer: their world shape hides while it shows
+const detailOf = new Map(details.flatMap((d) => d.countries.map((c) => [c.id, d.countryId] as const)));
 ---
 
 <svg
@@ -20,18 +29,71 @@ const shapes = getCountryShapes();
   aria-label="World map. Countries with a dot have a travel guide."
   data-world-map
 >
+  <!-- ---------- Ocean (oversized so zoomed views near the edge stay blue) ---------- -->
+  <rect class="map__ocean" x={-MAP_WIDTH} y={-MAP_HEIGHT} width={MAP_WIDTH * 3} height={MAP_HEIGHT * 3}></rect>
+
   <!-- ---------- Country shapes ---------- -->
   <g class="map__countries">
     {
       shapes.map((shape) => (
         <path
-          class:list={["country", { "country--guide": countriesById.has(shape.id) }]}
+          class:list={["country", `country--c${shape.colour}`, { "country--guide": countriesById.has(shape.id) }]}
           d={shape.d}
           data-id={shape.id}
           data-name={countriesById.get(shape.id)?.name ?? shape.name}
           data-box={shape.box.join(",")}
+          data-detail-of={detailOf.get(shape.id)}
         />
       ))
+    }
+  </g>
+
+  <!-- ---------- Detail layers (one per country in src/data/detail/) ---------- -->
+  {
+    details.map((detail) => (
+      <g class="detail" data-detail={detail.countryId} aria-hidden="true">
+        {detail.countries.map((c) => (
+          <path
+            class:list={["country", "country--detail", `country--c${c.colour}`, { "country--guide": countriesById.has(c.id) }]}
+            d={c.d}
+            data-id={c.id}
+            data-name={countriesById.get(c.id)?.name ?? c.name}
+          />
+        ))}
+        <g class="detail__provinces">
+          {detail.provinces.map((d) => (
+            <path d={d} />
+          ))}
+        </g>
+        <g class="detail__lakes">
+          {detail.lakes.map((d) => (
+            <path d={d} />
+          ))}
+        </g>
+        <g class="detail__rivers">
+          {detail.rivers.map((r) => (
+            <path d={r.d} class:list={{ "river--big": r.big }} />
+          ))}
+        </g>
+      </g>
+    ))
+  }
+
+  <!-- ---------- Names on the world view ---------- -->
+  <g class="map__labels" aria-hidden="true">
+    {OCEAN_LABELS.map((o) => (
+      <text class="label--ocean" x={o.xy[0]} y={o.xy[1]}>
+        {o.text}
+      </text>
+    ))}
+    {
+      shapes
+        .filter((s) => s.label)
+        .map((s) => (
+          <text class="label--country" x={s.label![0]} y={s.label![1]} style={`font-size:${s.label![2]}px`}>
+            {shortName(countriesById.get(s.id)?.name ?? s.name)}
+          </text>
+        ))
     }
   </g>
 
@@ -61,31 +123,97 @@ const shapes = getCountryShapes();
 
 <style>
   .map {
+    /* Atlas palette: soft, printed-map colours */
+    --ocean: #a9d6ee;
+    --c0: #f7dd8e; /* sand yellow */
+    --c1: #f4b98a; /* apricot */
+    --c2: #c9df9a; /* leaf green */
+    --c3: #efb5c6; /* rose */
+    --c4: #cbbbe3; /* lavender */
+    --c5: #9fd8c8; /* mint */
+    --border: #ffffff;
+    --label: #2b3a55;
+
     display: block;
     width: 100%;
     height: auto;
     overflow: visible;
   }
 
+  /* Transparent atlas: the sea is clear (the hero photo shows through)
+     and the land colours are see-through too */
+  .map__ocean {
+    fill: transparent;
+  }
+
   /* ---------- Countries ---------- */
+  /* No colours: every country is the same light, see-through tint.
+     (The colour classes c0–c5 stay in the HTML; restyle them here
+     to bring the atlas colours back.) */
   .country {
-    fill: rgb(251 248 242 / 0.22);
-    stroke: rgb(255 255 255 / 0.35);
-    stroke-width: 0.5;
+    fill: rgb(251 248 242 / 0.36) !important;
+    stroke: rgb(255 255 255 / 0.55);
+    stroke-width: 0.7;
+    stroke-linejoin: round;
     vector-effect: non-scaling-stroke; /* borders stay thin when zoomed in */
-    transition: fill 0.3s ease;
+    transition:
+      fill 0.25s ease,
+      filter 0.25s ease;
   }
-  .country:hover {
-    fill: rgb(251 248 242 / 0.4);
-  }
-  /* Countries with a guide are brighter and clickable */
+  .country--c0 { fill: var(--c0); }
+  .country--c1 { fill: var(--c1); }
+  .country--c2 { fill: var(--c2); }
+  .country--c3 { fill: var(--c3); }
+  .country--c4 { fill: var(--c4); }
+  .country--c5 { fill: var(--c5); }
+
+  /* Countries with a guide are clickable; hover / selected deepen the colour */
   .country--guide {
-    fill: rgb(251 248 242 / 0.62);
     cursor: pointer;
+  }
+  /* Guide countries a little brighter; hover / selected brighter still */
+  .country--guide {
+    fill: rgb(251 248 242 / 0.5) !important;
   }
   .country--guide:hover,
   .country.is-selected {
-    fill: var(--color-saffron);
+    fill: rgb(251 248 242 / 0.68) !important;
+  }
+  .country.is-selected {
+    stroke: var(--color-white);
+    stroke-width: 1.6;
+  }
+
+  /* ---------- Names (world view) ---------- */
+  .map__labels {
+    pointer-events: none;
+    text-anchor: middle;
+    dominant-baseline: middle;
+    transition: opacity 0.3s ease;
+  }
+  .label--country {
+    fill: var(--color-white);
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    paint-order: stroke; /* dark halo behind the letters, readable over the photo */
+    stroke: rgb(15 30 35 / 0.6);
+    stroke-width: 0.9px;
+  }
+  .label--ocean {
+    fill: rgb(255 255 255 / 0.85);
+    paint-order: stroke;
+    stroke: rgb(15 30 35 / 0.45);
+    stroke-width: 0.8px;
+    font-size: 7px;
+    font-style: italic;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+  }
+  /* Too small to read on narrow screens */
+  @media (max-width: 700px) {
+    .map__labels {
+      display: none;
+    }
   }
 
   /* ---------- Markers ---------- */
@@ -100,11 +228,11 @@ const shapes = getCountryShapes();
   }
   .marker__pulse {
     fill: none;
-    stroke: var(--color-white);
+    stroke: var(--color-ink);
     stroke-width: 1.5;
     opacity: 0;
   }
-  /* Hover / keyboard focus / selected: show a white ring */
+  /* Hover / keyboard focus / selected: show a ring */
   .marker:hover .marker__pulse,
   .marker:focus-visible .marker__pulse,
   .marker.is-selected .marker__pulse {
@@ -114,20 +242,49 @@ const shapes = getCountryShapes();
     stroke: var(--color-ink);
   }
 
+  /* ---------- Detail layers (hidden until zoomed in on that country) ---------- */
+  .detail {
+    display: none;
+  }
+  .map:global([data-detail-on="116"]) [data-detail="116"] {
+    display: inline;
+  }
+  /* While a detail layer shows, the rough world shapes underneath it hide */
+  .map:global([data-detail-on="116"]) .country[data-detail-of="116"] {
+    visibility: hidden;
+  }
+  .detail__provinces path {
+    fill: none;
+    stroke: rgb(255 255 255 / 0.55);
+    stroke-width: 0.8;
+    stroke-dasharray: 3 2;
+    vector-effect: non-scaling-stroke;
+    pointer-events: none;
+  }
+  .detail__lakes path {
+    fill: var(--ocean);
+    fill-opacity: 0.85;
+    stroke: #6fb3d8;
+    stroke-width: 0.8;
+    vector-effect: non-scaling-stroke;
+    pointer-events: none;
+  }
+  .detail__rivers path {
+    fill: none;
+    stroke: #5aa7d6;
+    stroke-width: 1.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+    pointer-events: none;
+  }
+  .detail__rivers path.river--big {
+    stroke-width: 2.6;
+  }
+
   /* ---------- Zoomed in on a country (class set by scripts/world/zoom.ts) ---------- */
-  /* Neighbours fade back; the open country is lit but not solid,
-     so the place dots on it stand out */
-  .map.is-zoomed .country {
-    fill: rgb(251 248 242 / 0.1);
-    stroke: rgb(255 255 255 / 0.25);
-  }
-  .map.is-zoomed .country--guide:hover {
-    fill: rgb(251 248 242 / 0.25);
-  }
-  .map.is-zoomed .country.is-selected {
-    fill: rgb(251 248 242 / 0.3);
-    stroke: var(--color-sandstone);
-    stroke-width: 1.5;
+  .map.is-zoomed .map__labels {
+    opacity: 0; /* world-view names would grow huge */
   }
   /* The guide dots would grow huge with the zoom: hide them */
   .map.is-zoomed .marker {

@@ -3,38 +3,68 @@
    PLACE CARD
    One white card: title → photo → description → button.
    Used 3 times by FeaturedPlaces.astro.
-   The button has data-find-province, which search.ts uses to
-   show hotels and restaurants in that province.
+   - action "hotels" (Cambodia): the button has data-find-province,
+     which search.ts uses to show hotels + restaurants there.
+   - action "video" (country guides): the button plays the video.
+   If the place has a video, the photo gets a play button too
+   (scripts/video.ts opens the player).
    ============================================================= */
 import type { Place } from "@/types";
+import Icon from "./Icon.astro";
 
 interface Props {
   place: Place;
+  action?: "hotels" | "video";
 }
 
-const { place } = Astro.props;
+const { place, action = "hotels" } = Astro.props;
 ---
 
-<article class="card">
+<!-- data-place-names: lets a click on the map's photo strip scroll here (scripts/guide.ts) -->
+<article class="card" data-place-names={[place.name, ...(place.mapNames ?? [])].join("|")}>
   <!-- ---------- Title ---------- -->
   <header class="card__head">
     <h3 class="card__title">{place.name}</h3>
     <p class="card__province">{place.province}</p>
   </header>
 
-  <!-- ---------- Photo ---------- -->
-  <img class="card__photo" src={place.image} alt={place.imageAlt} loading="lazy" />
+  <!-- ---------- Photo (+ play button) ---------- -->
+  <div class="card__media">
+    <img class="card__photo" src={place.image} alt={place.imageAlt} loading="lazy" />
+    {
+      place.video && (
+        <button
+          type="button"
+          class="card__play"
+          data-video-id={place.video}
+          data-video-title={place.name}
+          aria-label={`Play a video of ${place.name}`}
+        >
+          <Icon name="play" size={22} />
+        </button>
+      )
+    }
+  </div>
 
   <!-- ---------- Text + action ---------- -->
   <div class="card__body">
     <p class="card__summary">{place.summary}</p>
-    <button
-      class="button button--outline"
-      type="button"
-      data-find-province={place.province}
-    >
-      Hotels in {place.province}
-    </button>
+    {
+      action === "video" && place.video ? (
+        <button
+          class="button button--outline"
+          type="button"
+          data-video-id={place.video}
+          data-video-title={place.name}
+        >
+          Watch the video
+        </button>
+      ) : (
+        <button class="button button--outline" type="button" data-find-province={place.province}>
+          Hotels in {place.province}
+        </button>
+      )
+    }
   </div>
 </article>
 
@@ -66,10 +96,39 @@ const { place } = Astro.props;
   }
 
   /* ---------- Photo ---------- */
+  .card__media {
+    position: relative;
+  }
   .card__photo {
     width: 100%;
     aspect-ratio: 4 / 3;
     object-fit: cover;
+  }
+  /* Round play button in the middle of the photo */
+  .card__play {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    display: grid;
+    place-items: center;
+    width: 3.5rem;
+    height: 3.5rem;
+    padding-left: 3px; /* optically centre the triangle */
+    translate: -50% -50%;
+    background: rgb(255 255 255 / 0.9);
+    border: 0;
+    border-radius: var(--radius-pill);
+    color: var(--color-pond-deep);
+    box-shadow: 0 6px 20px rgb(0 0 0 / 0.35);
+    cursor: pointer;
+    transition:
+      transform 0.2s ease,
+      background-color 0.2s ease;
+  }
+  .card__play:hover,
+  .card__play:focus-visible {
+    transform: scale(1.1);
+    background: var(--color-white);
   }
 
   /* ---------- Body ---------- */

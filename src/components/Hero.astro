@@ -1,7 +1,7 @@
 ---
 /* =============================================================
    HERO
-   Full-width Angkor Wat photo with the big interactive world map
+   Full-width photo of Angkor Wat in golden evening light with the big interactive world map
    centred on it, then the search bar. The photo fades into the page's green
    at the bottom so the featured cards can overlap it.
    ============================================================= */
@@ -17,7 +17,7 @@ import { site } from "@/data/site";
   <!-- ---------- Background photo ---------- -->
   <img
     class="hero__photo"
-    src="/images/angkor-wat.jpg"
+    src="/images/angkor-wat-golden.jpg"
     alt=""
     fetchpriority="high"
   />
@@ -54,23 +54,29 @@ import { site } from "@/data/site";
     color: var(--color-white);
   }
 
-  /* ---------- Photo + fade into page green ---------- */
-  .hero__photo {
+  /* ---------- Photos + fade into page green ----------
+     Zoomed out: the photo keeps its wide 16:9 shape across the full
+     width (the whole temple shows) instead of being blown up to fill
+     the hero's height. Its bottom edge fades into the page colour.
+     On narrow screens it still gets at least 65% of the hero height
+     (cropping the sides) so it never becomes a thin strip. */
+  .hero__photo,
+  .hero__country-photo {
     position: absolute;
-    inset: 0;
+    top: 0;
+    left: 0;
     width: 100%;
-    height: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    min-height: 65%;
     object-fit: cover;
     object-position: center 40%;
+    -webkit-mask-image: linear-gradient(to bottom, #000 72%, transparent);
+    mask-image: linear-gradient(to bottom, #000 72%, transparent);
     z-index: -2;
   }
   /* ---------- Country photo: fades in + zooms out on top ---------- */
   .hero__country-photo {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
     z-index: -2; /* same level as the main photo, later in the HTML = on top */
     opacity: 0;
     transform: scale(1.15);
@@ -90,8 +96,8 @@ import { site } from "@/data/site";
     z-index: -1;
     background: linear-gradient(
       to bottom,
-      rgb(15 30 35 / 0.65) 0%,
-      rgb(15 30 35 / 0.55) 40%,
+      rgb(15 30 35 / 0.62) 0%,
+      rgb(15 30 35 / 0.48) 40%,
       rgb(15 30 35 / 0.4) 75%,
       var(--color-pond) 100%
     );

@@ -108,9 +108,10 @@ select {
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
-  padding: 0.6rem 1.2rem;
+  min-height: var(--tap); /* 44 pt tap target */
+  padding: 0 1.2rem;
   border: 0;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-control);
   font-size: var(--text-sm);
   font-weight: 600;
   text-decoration: none;
@@ -131,10 +132,34 @@ select {
 .button--outline {
   background: transparent;
   border: 1px solid var(--color-ink);
-  padding: 0.4rem 0.9rem;
-  font-size: var(--text-xs);
+  padding: 0 1rem;
+  font-size: var(--text-sm);
 }
 .button--outline:hover {
   background: var(--color-ink);
   color: var(--color-white);
+}
+
+/* ---------- Place highlight ----------
+   Added for a moment by scripts/guide.ts when a place is picked
+   in the map's photo strip and the page scrolls to it. */
+.is-flash {
+  animation: place-flash 2.2s ease-out;
+}
+@keyframes place-flash {
+  0%,
+  35% {
+    box-shadow:
+      0 0 0 4px var(--color-saffron),
+      0 18px 40px -12px rgb(0 0 0 / 0.5);
+  }
+  100% {
+    box-shadow: 0 0 0 4px transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .is-flash {
+    animation: none;
+    outline: 4px solid var(--color-saffron);
+  }
 }

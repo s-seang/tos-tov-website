@@ -16,11 +16,11 @@ export const site = {
 
 /* ---------- Top icon navigation ---------- */
 export const navItems = [
-  { label: "Home", href: "#top", icon: "home" },
-  { label: "Search places", href: "#search", icon: "search" },
-  { label: "Hotels", href: "#stay-eat", icon: "bed" },
-  { label: "Restaurants", href: "#stay-eat", icon: "bowl" },
-  { label: "Contact", href: "#contact", icon: "phone" },
+  { label: "Home", href: "/", icon: "home" },
+  { label: "Search places", href: "/search", icon: "search" },
+  { label: "Hotels", href: "/hotels", icon: "bed" },
+  { label: "Restaurants", href: "/restaurants", icon: "bowl" },
+  { label: "Contact", href: "/contact", icon: "phone" },
 ] as const;
 
 /* ---------- Social links (video / CTA block) ---------- */
@@ -34,6 +34,9 @@ export const socialLinks: SocialLink[] = [
 const commons = (file: string) => `https://commons.wikimedia.org/wiki/File:${file}`;
 
 export const photoCredits: PhotoCredit[] = [
+  { image: "Angkor Wat in golden light (hero background)", author: "Radek Kucharski", license: "CC BY 2.0", source: commons("Angkor_Wat_Reflection_(46810498612).jpg") },
+  { image: "Koh Kong Island", author: "Christiane Bender", license: "CC BY 2.0", source: commons("2015_0319_174425_KohKongIsland_Strandidylle.jpg") },
+  { image: "Tatai River", author: "Wikirictor", license: "CC BY-SA 4.0", source: commons("Tatai_River,_Cambodia.jpg") },
   { image: "Angkor Wat", author: "Bjørn Christian Tørrissen", license: "CC BY-SA 4.0", source: commons("Angkor_Wat.jpg") },
   { image: "Ta Prohm", author: "Wikimedia Commons contributor", license: "CC BY 4.0", source: commons("Ta_Prohm_(III).jpg") },
   { image: "Royal Palace", author: "Flickr contributor", license: "CC BY 2.0", source: commons("Le_Palais_Royal_(Phnom_Penh)_(6997773481).jpg") },

@@ -12,6 +12,11 @@ import StayAndEat from "@/components/StayAndEat.astro";
 import VideoCta from "@/components/VideoCta.astro";
 import Footer from "@/components/Footer.astro";
 import BookingDialog from "@/components/BookingDialog.astro";
+import CountryGuide from "@/components/CountryGuide.astro";
+import VideoDialog from "@/components/VideoDialog.astro";
+import SuggestedForYou from "@/components/SuggestedForYou.astro";
+import ExploreWorld from "@/components/explore/ExploreWorld.astro";
+import { guides } from "@/data/guides";
 ---
 
 <BaseLayout
@@ -22,14 +27,28 @@ import BookingDialog from "@/components/BookingDialog.astro";
     <!-- 1. Hero: photo, title, world map, search bar -->
     <Hero />
 
-    <!-- 2. Three featured places (overlap the hero) -->
-    <FeaturedPlaces />
+    <!-- Suggested for You: Cambodia first, then this season's best countries -->
+    <SuggestedForYou />
 
-    <!-- 3. "More places" carousel -->
-    <MorePlaces />
+    <!-- Explore the World: attractions, gems, food, cafés, hotels (details on /explore/<id>) -->
+    <ExploreWorld />
 
-    <!-- 4. Hotels + restaurants to book -->
-    <StayAndEat />
+    <!-- 2–4. Country guide. Cambodia is the default; clicking a
+         country with a full guide (src/data/guides.ts) swaps these
+         sections for that country (src/scripts/guide.ts). -->
+    <div data-guide="116">
+      <!-- 2. Three featured places (overlap the hero) -->
+      <FeaturedPlaces />
+
+      <!-- 3. "More places" carousel -->
+      <MorePlaces />
+
+      <!-- 4. Hotels + restaurants to book -->
+      <StayAndEat />
+    </div>
+
+    <!-- Other countries: top places, hidden gems, where to stay + eat -->
+    {guides.map((guide) => <CountryGuide guide={guide} />)}
 
     <!-- 5. Video + social links -->
     <VideoCta />
@@ -40,6 +59,9 @@ import BookingDialog from "@/components/BookingDialog.astro";
 
   <!-- Pop-up used by the "Book" buttons -->
   <BookingDialog />
+
+  <!-- Pop-up video player used by every play button -->
+  <VideoDialog />
 </BaseLayout>
 
 <!-- ---------- Page scripts (TypeScript) ---------- -->
@@ -48,4 +70,7 @@ import BookingDialog from "@/components/BookingDialog.astro";
   import "@/scripts/carousel";
   import "@/scripts/booking";
   import "@/scripts/world";
+  import "@/scripts/video";
+  import "@/scripts/suggest";
+  import "@/scripts/explore";
 </script>

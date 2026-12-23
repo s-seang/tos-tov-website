@@ -1,0 +1,79 @@
+---
+/* =============================================================
+   VIDEO POP-UP
+   One player for every place video on the page. Any button with
+   data-video-id="<YouTube id>" (and data-video-title) opens it —
+   see src/scripts/video.ts. Uses youtube-nocookie.com (YouTube's
+   privacy-enhanced mode). Closing it stops the video.
+   ============================================================= */
+---
+
+<dialog class="video-dialog" data-video-dialog aria-labelledby="video-dialog-title">
+  <div class="video-dialog__head">
+    <h2 id="video-dialog-title" class="video-dialog__title" data-video-title>Video</h2>
+    <button type="button" class="video-dialog__close" data-video-close aria-label="Close video">✕</button>
+  </div>
+  <div class="video-dialog__frame">
+    <!-- src is set when opened, cleared when closed -->
+    <iframe
+      data-video-frame
+      title="Place video"
+      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+      allowfullscreen
+      referrerpolicy="strict-origin-when-cross-origin"></iframe>
+  </div>
+</dialog>
+
+<style>
+  .video-dialog {
+    width: min(100% - 2rem, 64rem);
+    padding: 0;
+    background: var(--color-pond-deep);
+    border: 0;
+    border-radius: var(--radius-lg);
+    color: var(--color-white);
+    overflow: hidden;
+    box-shadow: 0 30px 80px rgb(0 0 0 / 0.5);
+  }
+  .video-dialog::backdrop {
+    background: rgb(8 15 12 / 0.8);
+    backdrop-filter: blur(4px);
+  }
+  .video-dialog__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+    padding: var(--space-3) var(--space-3) var(--space-3) var(--space-5);
+  }
+  .video-dialog__title {
+    font-family: var(--font-display);
+    font-weight: 400;
+    font-size: var(--text-md);
+  }
+  .video-dialog__close {
+    display: grid;
+    place-items: center;
+    width: var(--tap);
+    height: var(--tap);
+    background: rgb(255 255 255 / 0.1);
+    border: 0;
+    border-radius: var(--radius-pill);
+    color: var(--color-white);
+    font-size: 1rem;
+    cursor: pointer;
+  }
+  .video-dialog__close:hover {
+    background: rgb(255 255 255 / 0.22);
+  }
+  .video-dialog__frame {
+    aspect-ratio: 16 / 9;
+    background: #000;
+  }
+  .video-dialog__frame iframe {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: 0;
+  }
+</style>

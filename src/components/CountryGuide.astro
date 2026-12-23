@@ -1,0 +1,62 @@
+---
+/* =============================================================
+   COUNTRY GUIDE (everything under the hero for one country)
+   1. Top 3 places (cards with photo, text, video)
+   2. Hidden gems (carousel with photo, text, video)
+   3. Where to stay & where to eat
+   Built from countries.ts (names, photos, famous/gem) plus the
+   text + videos in guides.ts. Starts hidden; scripts/guide.ts
+   shows it when the country is clicked on the map.
+   ============================================================= */
+import FeaturedPlaces from "./FeaturedPlaces.astro";
+import MorePlaces from "./MorePlaces.astro";
+import GuideStayEat from "./GuideStayEat.astro";
+import { countriesById } from "@/data/countries";
+import type { CountryGuide, Place } from "@/types";
+
+interface Props {
+  guide: CountryGuide;
+}
+
+const { guide } = Astro.props;
+const country = countriesById.get(guide.id);
+if (!country) throw new Error(`guides.ts: no country with id ${guide.id} in countries.ts`);
+
+// Map places + guide text → the Place shape the cards use
+const toPlace = (p: (typeof country.places)[number]): Place => {
+  const text = guide.places[p.name];
+  if (!text) throw new Error(`guides.ts: no text for "${p.name}" (${country.name})`);
+  return {
+    id: `${guide.id}-${p.name}`,
+    name: p.name,
+    province: text.area,
+    summary: text.summary,
+    image: p.image ?? country.image,
+    imageAlt: text.imageAlt,
+    video: text.video,
+  };
+};
+
+// Top row always has 3 cards: famous sights first, topped up with hidden
+// gems if a country has fewer than 3 (e.g. Laos, Peru). The rest of the
+// gems go in the carousel.
+const icons = country.places.filter((p) => p.kind === "icon");
+const gemPlaces = country.places.filter((p) => p.kind === "gem");
+const topUp = Math.max(0, 3 - icons.length);
+const famous = [...icons, ...gemPlaces.slice(0, topUp)].slice(0, 3).map(toPlace);
+const gems = gemPlaces.slice(topUp).map(toPlace);
+const prefix = `guide-${guide.id}`;
+---
+
+<div class="guide" data-guide={guide.id} hidden>
+  <FeaturedPlaces places={famous} action="video" idPrefix={prefix} title={`Top places to visit in ${country.name}`} />
+  {gems.length > 0 && <MorePlaces title={`Hidden gems in ${country.name}`} places={gems} tag="Hidden gem" idPrefix={prefix} />}
+  <GuideStayEat
+    countryName={country.name}
+    image={country.image}
+    imageAlt={country.imageAlt}
+    stay={guide.stay}
+    eat={guide.eat}
+    idPrefix={prefix}
+  />
+</div>

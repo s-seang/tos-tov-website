@@ -18,6 +18,10 @@ export interface CountryInfo {
   image: string;
   tagline: string;
   backdrop: string;
+  /** Names for the zoomed-in map (provinces, towns, seas), if this country has a detail map. */
+  labels?: { text: string; kind: string; xy: [number, number] }[];
+  /** Area to zoom to: main land + places, [x, y, width, height] (made at build time). */
+  box?: [number, number, number, number];
   places: PlaceInfo[];
 }
 
