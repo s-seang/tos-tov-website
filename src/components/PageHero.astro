@@ -13,12 +13,14 @@ interface Props {
   image: string;
   /** Vertical focus of the photo, e.g. "center 40%". */
   focus?: string;
+  /** Taller hero with the text sitting lower on the photo (trip planner). */
+  low?: boolean;
 }
 
-const { title, subtitle, image, focus = "center 45%" } = Astro.props;
+const { title, subtitle, image, focus = "center 45%", low = false } = Astro.props;
 ---
 
-<section class="page-hero" aria-labelledby="page-title">
+<section class:list={["page-hero", { "page-hero--low": low }]} aria-labelledby="page-title">
   <Header />
   <img class="page-hero__photo" src={image} alt="" style={`object-position:${focus}`} fetchpriority="high" />
 
@@ -77,9 +79,20 @@ const { title, subtitle, image, focus = "center 45%" } = Astro.props;
     line-height: 1.45;
     text-shadow: 0 1px 12px rgb(0 0 0 / 0.5);
   }
+  /* Text lower on the photo: more room above it, less below */
+  .page-hero--low {
+    min-height: 36rem;
+    padding-bottom: var(--space-5);
+  }
+  .page-hero--low .page-hero__subtitle {
+    margin-bottom: var(--space-4);
+  }
   @media (max-width: 640px) {
     .page-hero {
       padding-top: 11rem; /* header has 2 rows */
+    }
+    .page-hero--low {
+      min-height: 30rem;
     }
   }
 </style>

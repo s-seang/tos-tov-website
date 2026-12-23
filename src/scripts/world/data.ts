@@ -23,6 +23,8 @@ export interface CountryInfo {
   /** Area to zoom to: main land + places, [x, y, width, height] (made at build time). */
   box?: [number, number, number, number];
   places: PlaceInfo[];
+  /** Trip planner page, e.g. "/plan/cambodia" (only countries in trips.ts). */
+  plan?: string;
 }
 
 const dataEl = document.querySelector<HTMLScriptElement>("[data-country-data]");

@@ -1,0 +1,4096 @@
+---
+/* =============================================================
+   TRIP PLANNER (/plan/<country>)
+   1. Questionnaire (dark panel): left, the 7 questions as a
+      numbered list (click one you've done to go back); right,
+      one question open at a time, answers as plain rows.
+   2. Results: 3–4 plans, each in its own colour, a side-by-side
+      comparison, then the chosen plan day by day with a route
+      map and a daily budget. Every place, restaurant and stay
+      has "Change this place" (the chooser dialog below), and
+      everything recalculates after a change.
+   3. "Choose this plan" → "Finalize my trip" → print / PDF.
+   Data:      src/lib/trip.ts (built from trips.ts + the site's data)
+   Behaviour: src/scripts/plan/ (start with index.ts)
+   ============================================================= */
+import type { TripPool } from "@/lib/trip";
+import { INTERESTS, type Interest } from "@/data/trips";
+
+interface Props {
+  pool: TripPool;
+  /** Small country photo, used when no place photo fits. */
+  countryImage: string;
+}
+
+const { pool, countryImage } = Astro.props;
+const c = pool.costs;
+const perDay = (b: "economy" | "moderate" | "luxury") => `US$${Math.round(c[b].stay / 2 + c[b].food + c[b].local + c[b].other)}`;
+
+/* ----- Photos for the cards: this country's own places ----- */
+const used = new Set<string>();
+const photoFor = (match: (s: TripPool["stops"][number]) => boolean, rank = (_s: TripPool["stops"][number]) => 0) => {
+  const list = pool.stops.filter(match).sort((x, y) => rank(x) - rank(y));
+  const s = list.find((p) => !used.has(p.image)) ?? list[0];
+  if (s) used.add(s.image);
+  return s ? { src: s.image, alt: s.imageAlt, name: s.name } : { src: countryImage, alt: "", name: pool.name };
+};
+const placeCards = [
+  { value: "cities", label: "Cities", hint: "Streets, food and museums", photo: photoFor((s) => s.setting === "city") },
+  { value: "regions", label: "Provinces & countryside", hint: "Landscapes, villages, islands", photo: photoFor((s) => s.setting === "region") },
+  { value: "famous", label: "Famous attractions", hint: "The must-see sights", photo: photoFor((s) => s.kind === "icon") },
+  { value: "hidden", label: "Hidden gems", hint: "Quieter, lesser-known places", photo: photoFor((s) => s.kind === "gem") },
+  { value: "mix", label: "A mix of everything", hint: "A bit of each", photo: { src: countryImage, alt: "", name: pool.name } },
+];
+
+/* ----- The seven questions (left list + headings) ----- */
+const QUESTIONS = [
+  "How many days do you plan to stay?",
+  "Who's travelling?",
+  "What do you vibe with?",
+  "What kind of places should we suggest?",
+  "What's your budget?",
+  "Where would you like to stay?",
+  "How full should your days be?",
+];
+
+/* ----- Line icons (24 × 24, stroke) ----- */
+const icon = {
+  solo: '<circle cx="12" cy="7" r="3.5"/><path d="M5 21a7 7 0 0 1 14 0"/>',
+  couple: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z"/>',
+  family: '<circle cx="8" cy="6" r="2.5"/><circle cx="16" cy="6" r="2.5"/><circle cx="12" cy="13" r="2"/><path d="M3.5 21v-4a4.5 4.5 0 0 1 9 0M11.5 21v-4a4.5 4.5 0 0 1 9 0M9 21a3 3 0 0 1 6 0"/>',
+  friends: '<circle cx="6" cy="8" r="2.5"/><circle cx="12" cy="6" r="2.5"/><circle cx="18" cy="8" r="2.5"/><path d="M2 20a4 4 0 0 1 8 0M8 18a4 4 0 0 1 8 0M14 20a4 4 0 0 1 8 0"/>',
+  hotel: '<path d="M4 21V4h12v17M16 9h4v12M8 8h2M8 12h2M8 16h2M12 8h0M12 12h0"/><path d="M2 21h20"/>',
+  resort: '<path d="M12 21V11M12 11C9 6 5 6 3 8c3 0 6 1 9 3ZM12 11c3-5 7-5 9-3-3 0-6 1-9 3ZM12 11c-1-5-4-7-7-7M2 21h20"/><path d="M6 21c2-2 4-2 6 0s4 2 6 0"/>',
+  hostel: '<path d="M3 21V5M21 21V5M3 10h18M3 17h18"/><rect x="6" y="7" width="5" height="3" rx="1"/><rect x="6" y="14" width="5" height="3" rx="1"/>',
+  guesthouse: '<path d="M3 11 12 4l9 7"/><path d="M5 10v11h14V10"/><path d="M10 21v-5h4v5"/><circle cx="12" cy="11.5" r="1.3"/>',
+  relaxed: '<path d="M4 17c4 0 4-6 8-6s4 6 8 6"/><circle cx="12" cy="6" r="2"/>',
+  balanced: '<path d="M12 3v18M5 7h14M5 7l-3 6h6ZM19 7l-3 6h6Z"/>',
+  packed: '<path d="M13 2 4 14h7l-1 8 9-12h-7Z"/>',
+  calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  other: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  wallet: '<rect x="3" y="6" width="18" height="14" rx="3"/><path d="M3 10h18M16 15h2"/>',
+};
+const svg = (d: string, size = 26) =>
+  `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+
+/** Interest chips: line icon + its colour. */
+const INTEREST_ICONS: Record<Interest, [string, string]> = {
+  nature: ['<path d="M5 19c0-8 6-14 15-14 0 9-6 15-14 15"/><path d="M5 19 14 10"/>', "#3f9a5b"],
+  beaches: ['<path d="M3 11a9 9 0 0 1 18 0Z"/><path d="M12 11v8a2 2 0 0 0 4 0"/>', "#2a8fc9"],
+  adventure: ['<path d="m3 20 6-11 4 7 3-4 5 8Z"/><path d="m7.5 12 1.5 1.5 1.5-1.5"/>', "#d2682b"],
+  culture: ['<path d="M3 11h18L12 4Z"/><path d="M5 11v10M19 11v10M9 21v-6h6v6M3 21h18"/>', "#b8569a"],
+  history: ['<path d="M6 3h12M6 21h12"/><path d="M7 3c0 6 10 6 10 9s-10 3-10 9"/><path d="M17 3c0 6-10 6-10 9s10 3 10 9"/>', "#9a7b2f"],
+  shopping: ['<path d="M5 8h14l-1 13H6Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>', "#d24d6a"],
+  nightlife: ['<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/>', "#6a5bd2"],
+  food: ['<path d="M3 12h18a9 9 0 0 1-18 0Z"/><path d="M8 8c0-2 2-2 2-4M13 8c0-2 2-2 2-4"/>', "#e0902a"],
+  local: ['<circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><path d="M16 5a3 3 0 0 1 0 6M18 14a5 5 0 0 1 3 6"/>', "#2f9a8f"],
+  relaxation: ['<path d="M12 20c-4 0-8-2-9-6 3 0 6 1 9 4 3-3 6-4 9-4-1 4-5 6-9 6Z"/><path d="M12 18c-2-2-3-5-3-8 1.5 1 2.5 2 3 3 .5-1 1.5-2 3-3 0 3-1 6-3 8Z"/>', "#c25ab0"],
+};
+
+---
+
+<section class="planner container" data-planner aria-labelledby="planner-title">
+  <h2 id="planner-title" class="visually-hidden">Trip planner for {pool.name}</h2>
+
+  <!-- =========================== SAVED TRIPS (filled by index.ts) =========================== -->
+  <section class="saved" data-saved hidden aria-labelledby="saved-title">
+    <h3 class="saved__title" id="saved-title">Your saved trips</h3>
+    <ul class="saved__list" data-saved-list></ul>
+  </section>
+
+  <!-- =========================== QUESTIONNAIRE ===========================
+       Two columns. Left: the seven questions as a numbered list on a
+       thin line (orange bar = the one on screen; click to jump there).
+       Right: all seven questions open, top to bottom, then
+       "Show my trip plans". Answers are plain rows, not cards. -->
+  <div class="qwrap" data-quiz-shell>
+    <aside class="qnav" aria-label="Questions">
+      <p class="qnav__kicker"><span class="qnav__tag">Plan your trip</span><span class="qnav__tag qnav__tag--soft">{pool.name}</span></p>
+      <p class="qnav__intro">Seven quick questions. We'll turn your answers into 3–4 trip plans.</p>
+      <ol class="qnav__list">
+        {
+          QUESTIONS.map((q, i) => (
+            <li>
+              <button type="button" class="qnav__item" data-nav-step={i}>
+                <span class="qnav__num">{String(i + 1).padStart(2, "0")}</span>
+                <span class="qnav__text">
+                  <span class="qnav__q">{q}</span>
+                  <span class="qnav__a" data-nav-value={i} />
+                </span>
+              </button>
+            </li>
+          ))
+        }
+      </ol>
+    </aside>
+
+    <form class="quiz" data-quiz novalidate>
+      <div class="qflow">
+        <!-- 1. Days -->
+        <fieldset class="q" data-step="days">
+          <legend class="q__legend"><span class="q__num" aria-hidden="true">01</span><span class="q__title">{QUESTIONS[0]}</span></legend>
+          <div class="q__body" data-q-body>
+            <p class="q__hint">Count the day you land and the day you fly home.</p>
+            <div class="days">
+              <button type="button" class="round" data-step-by="-1" data-target="days" aria-label="One day less">−</button>
+              <p class="days__big"><output data-days-out>5</output><span>days</span></p>
+              <button type="button" class="round" data-step-by="1" data-target="days" aria-label="One day more">+</button>
+            </div>
+            <label class="visually-hidden" for="days-range">Number of days</label>
+            <input class="range" id="days-range" type="range" name="days" value="5" min="1" max="21" step="1" />
+            <div class="presets" aria-label="Quick picks">
+              <button type="button" class="pill" data-days-preset="3">Long weekend · 3</button>
+              <button type="button" class="pill" data-days-preset="5">5 days</button>
+              <button type="button" class="pill" data-days-preset="7">One week · 7</button>
+              <button type="button" class="pill" data-days-preset="10">10 days</button>
+              <button type="button" class="pill" data-days-preset="14">Two weeks · 14</button>
+            </div>
+            <label class="date">
+              <span class="date__icon" set:html={svg(icon.calendar, 20)} />
+              <span class="date__text"><strong>Start date</strong> <span>Optional. Lets us avoid days when places are closed.</span></span>
+              <input type="date" name="start" />
+            </label>
+          </div>
+        </fieldset>
+
+        <!-- 2. Travel type -->
+        <fieldset class="q" data-step="party">
+          <legend class="q__legend"><span class="q__num" aria-hidden="true">02</span><span class="q__title">{QUESTIONS[1]}</span></legend>
+          <div class="q__body" data-q-body>
+            <p class="q__hint">Pick one.</p>
+            <div class="choices choices--2">
+              {
+                [
+                  ["solo", "Solo", "Just me, at my own pace", icon.solo],
+                  ["couple", "Couple", "Or a honeymoon", icon.couple],
+                  ["family", "Family", "With children or parents", icon.family],
+                  ["friends", "Friends", "A group trip", icon.friends],
+                  ["other", "Other", "Describe your group", icon.other],
+                ].map(([value, name, hint, d]) => (
+                  <label class="choice">
+                    <input type="radio" name="party" value={value} />
+                    <span class="choice__icon" set:html={svg(d, 20)} />
+                    <span class="choice__text"><span class="choice__name">{name}</span><span class="choice__hint">{hint}</span></span>
+                    <span class="tick" aria-hidden="true" />
+                  </label>
+                ))
+              }
+            </div>
+            <div class="other" data-other="party" hidden>
+              <label class="other__label" for="note-party">Tell us about your group</label>
+              <input class="other__input" id="note-party" name="note-party" type="text" maxlength="140" autocomplete="off" placeholder="e.g. a school group, two families, travelling with grandparents" />
+            </div>
+            <div class="people" data-people-row hidden>
+              <p class="people__label" id="people-label">How many people, including you?</p>
+              <div class="days days--small" role="group" aria-labelledby="people-label">
+                <button type="button" class="round" data-step-by="-1" data-target="people" aria-label="One person less">−</button>
+                <label class="days__big">
+                  <input type="number" name="people" value="4" min="1" max="20" inputmode="numeric" aria-labelledby="people-label" />
+                  <span>people</span>
+                </label>
+                <button type="button" class="round" data-step-by="1" data-target="people" aria-label="One person more">+</button>
+              </div>
+            </div>
+          </div>
+        </fieldset>
+
+        <!-- 3. Interests -->
+        <fieldset class="q" data-step="interests">
+          <legend class="q__legend"><span class="q__num" aria-hidden="true">03</span><span class="q__title">{QUESTIONS[2]}</span></legend>
+          <div class="q__body" data-q-body>
+            <p class="q__hint">Pick as many as you like. <span class="q__count" data-chip-count>0 selected</span></p>
+            <div class="choices choices--2">
+              {
+                INTERESTS.map((i) => (
+                  <label class="choice">
+                    <input type="checkbox" name="interests" value={i.id} />
+                    <span class="choice__icon" set:html={svg(INTEREST_ICONS[i.id][0], 20)} />
+                    <span class="choice__text"><span class="choice__name">{i.label}</span></span>
+                    <span class="tick tick--box" aria-hidden="true" />
+                  </label>
+                ))
+              }
+              <label class="choice">
+                <input type="checkbox" name="interests" value="other" />
+                <span class="choice__icon" set:html={svg(icon.plus, 20)} />
+                <span class="choice__text"><span class="choice__name">Other</span></span>
+                <span class="tick tick--box" aria-hidden="true" />
+              </label>
+            </div>
+            <div class="other" data-other="interests" hidden>
+              <label class="other__label" for="note-interests">What else do you enjoy?</label>
+              <input class="other__input" id="note-interests" name="note-interests" type="text" maxlength="140" autocomplete="off" placeholder="e.g. photography, wildlife, temples at sunrise" />
+            </div>
+          </div>
+        </fieldset>
+
+        <!-- 4. Destinations -->
+        <fieldset class="q" data-step="places">
+          <legend class="q__legend"><span class="q__num" aria-hidden="true">04</span><span class="q__title">{QUESTIONS[3]}</span></legend>
+          <div class="q__body" data-q-body>
+            <p class="q__hint">Pick one or more. Photos are from {pool.name}.</p>
+            <div class="choices">
+              {
+                placeCards.map((p) => (
+                  <label class="choice">
+                    <input type="checkbox" name="places" value={p.value} />
+                    <img class="choice__thumb" src={p.photo.src} alt="" loading="lazy" />
+                    <span class="choice__text"><span class="choice__name">{p.label}</span><span class="choice__hint">{p.hint}</span></span>
+                    <span class="tick tick--box" aria-hidden="true" />
+                  </label>
+                ))
+              }
+              <label class="choice">
+                <input type="checkbox" name="places" value="other" />
+                <span class="choice__thumb choice__thumb--icon" set:html={svg(icon.other, 20)} />
+                <span class="choice__text"><span class="choice__name">Something else</span><span class="choice__hint">Tell us in your own words</span></span>
+                <span class="tick tick--box" aria-hidden="true" />
+              </label>
+            </div>
+            <div class="other" data-other="places" hidden>
+              <label class="other__label" for="note-places">What kind of places?</label>
+              <input class="other__input" id="note-places" name="note-places" type="text" maxlength="140" autocomplete="off" placeholder="e.g. mountain villages, quiet islands, national parks" />
+            </div>
+          </div>
+        </fieldset>
+
+        <!-- 5. Budget -->
+        <fieldset class="q" data-step="budget">
+          <legend class="q__legend"><span class="q__num" aria-hidden="true">05</span><span class="q__title">{QUESTIONS[4]}</span></legend>
+          <div class="q__body" data-q-body>
+            <p class="q__hint">Rough estimate per person per day in {pool.name}, before travel between cities and entrance fees. Estimates, not quotes.</p>
+            <div class="choices">
+              {
+                (
+                  [
+                    ["economy", "Economy", "Hostels, street food, buses", 1],
+                    ["moderate", "Moderate", "Comfortable hotels, restaurants", 2],
+                    ["luxury", "Luxury", "Top hotels, private drivers", 3],
+                  ] as const
+                ).map(([value, name, hint, n]) => (
+                  <label class="choice">
+                    <input type="radio" name="budget" value={value} />
+                    <span class="coins" aria-hidden="true">
+                      {[1, 2, 3].map((k) => (k <= n ? <b>$</b> : <i>$</i>))}
+                    </span>
+                    <span class="choice__text"><span class="choice__name">{name}</span><span class="choice__hint">{hint}</span></span>
+                    <span class="choice__side">≈ {perDay(value)} / day</span>
+                    <span class="tick" aria-hidden="true" />
+                  </label>
+                ))
+              }
+              <label class="choice">
+                <input type="radio" name="budget" value="custom" />
+                <span class="choice__icon" set:html={svg(icon.wallet, 20)} />
+                <span class="choice__text"><span class="choice__name">My own budget</span><span class="choice__hint">Set an amount per person per day</span></span>
+                <span class="tick" aria-hidden="true" />
+              </label>
+            </div>
+            <div class="other" data-other="budget" hidden>
+              <label class="other__label" for="note-budget">Your budget per person per day, in US$</label>
+              <div class="other__money"><span>US$</span><input class="other__input" id="note-budget" name="note-budget" type="number" min="10" max="5000" step="5" inputmode="numeric" placeholder="e.g. 80" /></div>
+            </div>
+          </div>
+        </fieldset>
+
+        <!-- 6. Accommodation -->
+        <fieldset class="q" data-step="stay">
+          <legend class="q__legend"><span class="q__num" aria-hidden="true">06</span><span class="q__title">{QUESTIONS[5]}</span></legend>
+          <div class="q__body" data-q-body>
+            <p class="q__hint">Pick one or more.</p>
+            <div class="choices choices--2">
+              {
+                [
+                  ["hotel", "Hotels", "Classic comfort", icon.hotel],
+                  ["resort", "Resorts", "Pools and views", icon.resort],
+                  ["hostel", "Hostels", "Social and cheap", icon.hostel],
+                  ["guesthouse", "Guesthouses", "Local hosts", icon.guesthouse],
+                  ["other", "Other", "Homestays, camping…", icon.other],
+                ].map(([value, name, hint, d]) => (
+                  <label class="choice">
+                    <input type="checkbox" name="stay" value={value} />
+                    <span class="choice__icon" set:html={svg(d, 20)} />
+                    <span class="choice__text"><span class="choice__name">{name}</span><span class="choice__hint">{hint}</span></span>
+                    <span class="tick tick--box" aria-hidden="true" />
+                  </label>
+                ))
+              }
+            </div>
+            <div class="other" data-other="stay" hidden>
+              <label class="other__label" for="note-stay">Where else would you like to stay?</label>
+              <input class="other__input" id="note-stay" name="note-stay" type="text" maxlength="140" autocomplete="off" placeholder="e.g. homestays, camping, boutique villas" />
+            </div>
+          </div>
+        </fieldset>
+
+        <!-- 7. Pace -->
+        <fieldset class="q" data-step="pace">
+          <legend class="q__legend"><span class="q__num" aria-hidden="true">07</span><span class="q__title">{QUESTIONS[6]}</span></legend>
+          <div class="q__body" data-q-body>
+            <p class="q__hint">This sets how many places fit in each day.</p>
+            <div class="choices">
+              {
+                [
+                  ["relaxed", "Relaxed", "One main thing a day, long breaks", icon.relaxed, 1],
+                  ["balanced", "Balanced", "Sightseeing with free time", icon.balanced, 2],
+                  ["packed", "Packed", "See as much as possible", icon.packed, 3],
+                ].map(([value, name, hint, d, n]) => (
+                  <label class="choice">
+                    <input type="radio" name="pace" value={value} />
+                    <span class="choice__icon" set:html={svg(String(d), 20)} />
+                    <span class="choice__text"><span class="choice__name">{name}</span><span class="choice__hint">{hint}</span></span>
+                    <span class="meter" aria-hidden="true">
+                      {[1, 2, 3].map((k) => (k <= Number(n) ? <b /> : <i />))}
+                    </span>
+                    <span class="tick" aria-hidden="true" />
+                  </label>
+                ))
+              }
+            </div>
+          </div>
+        </fieldset>
+      </div>
+
+      <!-- Sticky bar: progress + Back / Continue -->
+      <div class="qfoot">
+        <div class="qfoot__status">
+          <p class="qfoot__count" data-quiz-count><strong>0</strong> of 7 answered</p>
+          <p class="quiz__error" data-quiz-error role="alert"></p>
+        </div>
+        <button type="submit" class="pillbtn pillbtn--primary" data-quiz-next>Show my trip plans</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- =========================== RESULTS =========================== -->
+  <div class="results" data-results hidden>
+    <div class="results__head">
+      <div class="results__row">
+        <h2 class="results__title" tabindex="-1" data-results-title>Your trip options</h2>
+        <div class="results__tools">
+          <button type="button" class="button button--ghost" data-edit>Edit preferences</button>
+          <button type="button" class="button button--ghost" data-restart>Start a new plan</button>
+        </div>
+      </div>
+      <ul class="summary" data-summary aria-label="Your answers (select one to change it)"></ul>
+    </div>
+
+    <!-- Ask again: quick follow-up questions, then plan again -->
+    <details class="refine" data-refine>
+      <summary><span class="refine__title">Not quite right? Refine these plans</span><span class="refine__hint">Answer a few quick questions and we'll plan again.</span></summary>
+      <div class="refine__body">
+        <p class="refine__q">What should change?</p>
+        <div class="refine__chips">
+          <button type="button" class="rchip" data-tweak="lessTravel" aria-pressed="false">Less time travelling</button>
+          <button type="button" class="rchip" data-tweak="cheaper" aria-pressed="false">Cheaper</button>
+          <button type="button" class="rchip" data-tweak="relax" aria-pressed="false">More relaxing</button>
+          <button type="button" class="rchip" data-tweak="packed" aria-pressed="false">Fit more in</button>
+          <button type="button" class="rchip" data-tweak="hidden" aria-pressed="false">More hidden gems</button>
+          <button type="button" class="rchip" data-tweak="famous" aria-pressed="false">More famous sights</button>
+          <button type="button" class="rchip" data-tweak="nature" aria-pressed="false">More nature</button>
+          <button type="button" class="rchip" data-tweak="beaches" aria-pressed="false">More beaches</button>
+          <button type="button" class="rchip" data-tweak="food" aria-pressed="false">More food</button>
+          <button type="button" class="rchip" data-tweak="culture" aria-pressed="false">More culture &amp; history</button>
+        </div>
+        <p class="refine__q"><label for="refine-days">Trip length</label></p>
+        <div class="refine__days">
+          <button type="button" class="round round--sm" data-refine-days="-1" aria-label="One day less">−</button>
+          <output id="refine-days" data-refine-days-out>5</output> days
+          <button type="button" class="round round--sm" data-refine-days="1" aria-label="One day more">+</button>
+        </div>
+        <p class="refine__q"><label for="refine-text">Anything else?</label></p>
+        <textarea class="refine__text" id="refine-text" data-refine-text rows="2" maxlength="200" placeholder="e.g. we love wildlife, avoid long bus rides, one beach day"></textarea>
+        <div class="refine__go">
+          <p class="refine__status" data-refine-status aria-live="polite"></p>
+          <button type="button" class="pillbtn pillbtn--primary" data-refine-go>Plan again</button>
+        </div>
+      </div>
+    </details>
+
+    <div class="options" data-options></div>
+    <div data-compare></div>
+
+    <div class="planhead">
+      <div data-hero></div>
+      <aside class="routemap" aria-label="Map of the selected plan">
+        <svg class="routemap__svg" viewBox={`0 0 ${pool.map.width} ${pool.map.height}`} role="img" aria-labelledby="routemap-title">
+          <title id="routemap-title">Route map of {pool.name}</title>
+          <path class="routemap__near" d={pool.map.neighbours} />
+          <path class="routemap__land" d={pool.map.land} />
+          <g data-route-layer></g>
+        </svg>
+        <div class="routemap__legend">
+        <ul class="routemap__key">
+          <li><span class="k k--stop">1</span> Places, in visiting order</li>
+          <li><span class="k k--home"></span> Arrival city</li>
+          <li><span class="k k--spot"></span> Checked hotel or restaurant</li>
+        </ul>
+        <p class="routemap__note">Lines are straight for clarity. Real roads, rail and ferry routes are longer.</p>
+        </div>
+      </aside>
+    </div>
+
+    <div class="results__body">
+      <div class="plan" id="plan" data-plan aria-labelledby="plan-title"></div>
+    </div>
+
+    <section class="budget" aria-labelledby="budget-title">
+      <h3 class="budget__title" id="budget-title">Daily budget</h3>
+      <div data-budget></div>
+    </section>
+
+    <!-- Book this trip: live flights from the traveller's airport, details, payment -->
+    <section class="book" id="book" data-book aria-labelledby="book-title">
+      <div class="book__head">
+        <div>
+          <p class="book__kicker">Book the whole trip with Tos Tov</p>
+          <h2 class="book__title" id="book-title">Flights, hotels, tables &amp; tickets</h2>
+          <p class="book__intro">Choose what you'd like us to book, pay once, and we book it all for you: your flights straight away, then each hotel, restaurant table and entrance ticket, with every confirmation sent to you.</p>
+        </div>
+        <ol class="book__steps" data-book-steps aria-label="Booking steps"></ol>
+      </div>
+      <div data-book-body></div>
+    </section>
+
+    <div class="notes">
+      <p><strong>Estimates are labelled “est.”</strong> Accommodation, meals, transport and other costs are rough planning estimates in US dollars, not quotes. Travel times and clock times are estimated from straight-line distance.</p>
+      <p><strong>Official prices and hours</strong> (entrance fees, menus, opening hours) come from the places' own websites, with the source linked. Other opening hours, phone numbers and websites come live from Google Maps, marked “From Google Maps”. Fees published in another currency are shown as published and not added to the US$ total. They change, so check the source before you go.</p>
+      <p>Anything we could not verify says <em>Information unavailable</em>.</p>
+    </div>
+  </div>
+
+  <!-- =========================== CHANGE THIS PLACE =========================== -->
+  <dialog class="chooser" data-chooser aria-labelledby="chooser-title">
+    <div class="chooser__panel">
+      <button type="button" class="chooser__close" data-ch-close aria-label="Close">✕</button>
+      <div data-ch-head></div>
+      <div data-ch-results></div>
+    </div>
+  </dialog>
+</section>
+
+<script type="application/json" data-trip-pool set:html={JSON.stringify(pool)} />
+
+<style>
+  .planner {
+    --acc-0: #d98a1f; /* saffron */
+    --acc-1: #2f8f6b; /* jade */
+    --acc-2: #c0587e; /* lotus */
+    --acc-3: #2f6fa3; /* river */
+    padding-block: var(--space-7) var(--space-8);
+  }
+
+  /* =============================================================
+     QUESTIONNAIRE: straight on the green page (no panel), two columns.
+     Left: numbered question list on a thin line (orange = open).
+     Right: numbered questions, big titles, thin dividers, and
+     answers as plain rows (not cards).
+     ============================================================= */
+  .qwrap {
+    --q-bg: var(--color-pond);
+    --q-text: var(--color-white);
+    --q-muted: rgb(255 255 255 / 0.94);
+    --q-dim: rgb(255 255 255 / 0.78);
+    --q-line: rgb(255 255 255 / 0.25);
+    --q-hover: rgb(255 255 255 / 0.07);
+    --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+    display: grid;
+    grid-template-columns: minmax(13rem, 17rem) minmax(0, 1fr);
+    gap: clamp(2rem, 5vw, 4.5rem);
+    color: var(--q-text);
+  }
+
+  /* ----- Left: the question list ----- */
+  .qnav {
+    position: sticky;
+    top: var(--space-5);
+    align-self: start;
+    padding-bottom: var(--space-6);
+  }
+  .qnav__kicker {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .qnav__tag {
+    padding: 2px 10px;
+    border-radius: var(--radius-pill);
+    background: var(--color-saffron);
+  }
+  .qnav__tag--soft {
+    background: rgb(255 255 255 / 0.14);
+  }
+  .qnav__intro {
+    margin-top: var(--space-2);
+    font-size: var(--text-sm);
+    line-height: 1.55;
+    color: var(--q-muted);
+  }
+  .qnav__list {
+    margin: var(--space-5) 0 0;
+    padding: 0;
+    list-style: none;
+    border-left: 1px solid var(--q-line);
+  }
+  .qnav__item {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1.9rem minmax(0, 1fr);
+    width: 100%;
+    padding: 0.7rem 0 0.7rem 1.1rem;
+    border: 0;
+    background: none;
+    color: var(--q-muted);
+    font: inherit;
+    font-size: var(--text-sm);
+    line-height: 1.45;
+    text-align: left;
+    cursor: pointer;
+    transition: color 0.2s ease;
+  }
+  .qnav__item::before {
+    content: "";
+    position: absolute;
+    left: -1px;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    background: var(--color-saffron);
+    transform: scaleY(0);
+    transition: transform 0.3s cubic-bezier(0.3, 0.7, 0.2, 1);
+  }
+  .qnav__item:hover:not(:disabled) {
+    color: var(--q-text);
+  }
+  .qnav__item[aria-current="step"] {
+    color: var(--q-text);
+  }
+  .qnav__item[aria-current="step"]::before {
+    transform: scaleY(1);
+  }
+  .qnav__item:disabled {
+    color: var(--q-dim);
+    cursor: default;
+  }
+  .qnav__item:focus-visible {
+    outline: 2px solid var(--color-saffron);
+    outline-offset: 2px;
+  }
+  .qnav__num {
+    padding-top: 0.1em;
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    color: var(--q-dim);
+  }
+  .qnav__item.is-done .qnav__num,
+  .qnav__item[aria-current="step"] .qnav__num {
+    color: var(--q-text);
+  }
+  .qnav__text {
+    display: grid;
+    gap: 2px;
+  }
+  .qnav__a {
+    font-size: var(--text-xs);
+    color: var(--q-dim);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .qnav__a:empty {
+    display: none;
+  }
+
+  /* ----- Right: the questions ----- */
+  .quiz {
+    position: relative;
+    min-width: 0;
+  }
+  .qflow {
+    display: grid;
+  }
+  .q {
+    min-width: 0;
+    margin: 0;
+    padding: var(--space-5) 0 var(--space-6);
+    border: 0;
+    border-bottom: 1px solid var(--q-line);
+    scroll-margin-top: var(--space-5);
+  }
+  .q:first-child {
+    padding-top: 0;
+  }
+  .q:last-child {
+    border-bottom: 0;
+  }
+  .q__legend {
+    float: left; /* lets the legend behave like a normal block */
+    display: grid;
+    gap: var(--space-2);
+    width: 100%;
+    padding: 0;
+  }
+  /* Everything after the floated legend starts on its own line */
+  .q__body {
+    clear: both;
+  }
+  .q__num {
+    font-family: var(--mono);
+    font-size: 0.8rem;
+    letter-spacing: 0.18em;
+    color: var(--q-muted);
+  }
+  .q__title {
+    font-family: var(--font-body);
+    font-size: clamp(1.6rem, 2.8vw, 2.2rem);
+    font-weight: 600;
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+    color: var(--q-text);
+    transition:
+      font-size 0.25s ease,
+      color 0.25s ease;
+  }
+  .q__hint {
+    margin-top: var(--space-3);
+    font-size: var(--text-base);
+    line-height: 1.6;
+    color: var(--q-muted);
+  }
+  .q__count {
+    margin-left: var(--space-2);
+    font-family: var(--mono);
+    font-size: 0.8rem;
+    color: var(--q-text);
+  }
+  .q__body {
+    padding-top: var(--space-1);
+  }
+
+  /* A question still missing an answer after "Show my trip plans" */
+  .q :global(.q__error) {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin-top: var(--space-3);
+    padding: 0.45rem 0.8rem;
+    border-left: 2px solid var(--color-saffron);
+    background: rgb(255 255 255 / 0.08);
+    font-size: var(--text-sm);
+    font-weight: 600;
+  }
+  .q :global(.q__error:empty) {
+    display: none;
+  }
+
+  /* ----- Answers as rows ----- */
+  .choices {
+    display: grid;
+    margin-top: var(--space-4);
+    border-top: 1px solid var(--q-line);
+  }
+  .choices--2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--space-6);
+  }
+  .choice {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: 3.6rem;
+    padding: 0.75rem 0.25rem 0.75rem 0.9rem;
+    border-bottom: 1px solid var(--q-line);
+    color: var(--q-muted);
+    cursor: pointer;
+    transition:
+      background-color 0.15s ease,
+      color 0.15s ease;
+  }
+  /* Orange edge on the left when picked, like the question list */
+  .choice::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0.6rem;
+    bottom: 0.6rem;
+    width: 2px;
+    background: var(--color-saffron);
+    transform: scaleY(0);
+    transition: transform 0.2s ease;
+  }
+  .choice:hover {
+    background: var(--q-hover);
+    color: var(--q-text);
+  }
+  .choice:has(input:checked) {
+    color: var(--q-text);
+  }
+  .choice:has(input:checked)::before {
+    transform: scaleY(1);
+  }
+  .choice__icon {
+    display: grid;
+    flex: none;
+    width: 1.75rem; /* same width as the $$$ column, so names line up */
+    color: var(--q-dim);
+    transition: color 0.15s ease;
+  }
+  .choice:hover .choice__icon {
+    color: var(--q-muted);
+  }
+  .choice:has(input:checked) .choice__icon {
+    color: var(--q-text);
+  }
+  .choice__thumb {
+    flex: none;
+    width: 52px;
+    height: 40px;
+    border-radius: 6px;
+    object-fit: cover;
+    opacity: 0.75;
+    transition: opacity 0.15s ease;
+  }
+  .choice__thumb--icon {
+    display: grid;
+    place-items: center;
+    background: var(--q-hover);
+    color: var(--q-dim);
+  }
+  .choice:hover .choice__thumb,
+  .choice:has(input:checked) .choice__thumb {
+    opacity: 1;
+  }
+  .choice__text {
+    flex: 1;
+    min-width: 0;
+    display: grid;
+  }
+  .choice__name {
+    font-size: var(--text-base);
+    font-weight: 500;
+    color: inherit;
+  }
+  .choice:has(input:checked) .choice__name {
+    color: var(--q-text);
+  }
+  .choice__hint {
+    font-size: var(--text-xs);
+    color: var(--q-dim);
+  }
+  .choice__side {
+    flex: none;
+    font-family: var(--mono);
+    font-size: 0.8rem;
+    color: var(--q-text);
+  }
+  .coins {
+    display: flex;
+    flex: none;
+    width: 1.75rem;
+    font-family: var(--mono);
+    font-size: 0.82rem;
+    letter-spacing: -0.04em;
+  }
+  .coins b {
+    font-weight: 400;
+    color: var(--q-text);
+  }
+  .coins i {
+    font-style: normal;
+    color: var(--q-dim);
+  }
+  .meter {
+    display: flex;
+    flex: none;
+    gap: 3px;
+  }
+  .meter b,
+  .meter i {
+    width: 14px;
+    height: 3px;
+    border-radius: 2px;
+    background: var(--q-text);
+  }
+  .meter i {
+    background: var(--q-line);
+  }
+  /* Small indicator on the right: circle = pick one, square = pick several */
+  .tick {
+    position: relative;
+    flex: none;
+    width: 18px;
+    height: 18px;
+    border: 1.5px solid var(--q-dim);
+    border-radius: 50%;
+    transition:
+      background-color 0.15s ease,
+      border-color 0.15s ease;
+  }
+  .tick--box {
+    border-radius: 4px;
+  }
+  .choice:has(input:checked) .tick {
+    border-color: var(--color-saffron);
+    background: var(--color-saffron);
+  }
+  .choice:has(input:checked) .tick::after {
+    content: "";
+    position: absolute;
+    left: 4.5px;
+    top: 1.5px;
+    width: 5px;
+    height: 9px;
+    border: solid var(--color-white);
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+  }
+  /* The real input stays in the page for keyboards and screen readers */
+  .choice input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+  /* Keyboard focus: soft row highlight + a ring round the indicator */
+  .choice:has(input:focus-visible) {
+    background: var(--q-hover);
+    color: var(--q-text);
+  }
+  .choice:has(input:focus-visible) .tick {
+    border-color: var(--color-saffron);
+    box-shadow: 0 0 0 4px rgb(217 138 31 / 0.35);
+  }
+
+  /* ----- Days and people ----- */
+  .days {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: var(--space-5);
+    margin-top: var(--space-4);
+  }
+  .days--small {
+    gap: var(--space-3);
+    margin-top: 0;
+  }
+  .round {
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    border: 0;
+    border-radius: 50%;
+    background: #f3f1ec;
+    font-size: 1.5rem;
+    cursor: pointer;
+    transition:
+      transform 0.1s ease,
+      background-color 0.15s ease;
+  }
+  .round:hover {
+    background: #e9e5dc;
+  }
+  .round:active {
+    transform: scale(0.94);
+  }
+  .qwrap .round {
+    border: 1px solid var(--q-line);
+    background: none;
+    color: var(--q-text);
+  }
+  .qwrap .round:hover {
+    background: var(--q-hover);
+    border-color: var(--q-muted);
+  }
+  .days__big {
+    display: inline-flex;
+    align-items: baseline;
+    justify-content: center;
+    gap: var(--space-2);
+    min-width: 7rem;
+  }
+  .days__big output,
+  .days__big input {
+    font-family: var(--font-body);
+    font-size: 3.6rem;
+    font-weight: 600;
+    letter-spacing: -0.03em;
+    line-height: 1;
+    color: var(--q-text);
+  }
+  .days--small .days__big {
+    min-width: 0;
+  }
+  .days--small .days__big input {
+    width: 2.2ch;
+    font-size: 2.2rem;
+    border: 0;
+    background: transparent;
+    text-align: center;
+    -moz-appearance: textfield;
+    appearance: textfield;
+  }
+  .days__big input::-webkit-inner-spin-button,
+  .days__big input::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+  .days__big span {
+    color: var(--q-muted);
+  }
+  .range {
+    display: block;
+    width: 100%;
+    margin: var(--space-4) 0;
+    accent-color: var(--color-saffron);
+  }
+  .presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+  .pill,
+  :global(.ch-chip) {
+    min-height: 36px;
+    padding: 0 0.9rem;
+    border: 1px solid #e6e2d9;
+    border-radius: var(--radius-pill);
+    background: var(--color-white);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .pill:hover,
+  :global(.ch-chip:hover) {
+    border-color: var(--color-ink-muted);
+  }
+  .qwrap .pill {
+    border-color: var(--q-line);
+    background: none;
+    color: var(--q-muted);
+  }
+  .qwrap .pill:hover {
+    border-color: var(--q-muted);
+    color: var(--q-text);
+  }
+  .qwrap .pill[aria-pressed="true"] {
+    border-color: var(--color-saffron);
+    background: var(--color-saffron);
+    color: var(--color-white);
+  }
+  .date {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+    margin-top: var(--space-5);
+    padding: var(--space-4) 0 0;
+    border-top: 1px solid var(--q-line);
+  }
+  .date__icon {
+    display: grid;
+    color: var(--q-text);
+  }
+  .date__text {
+    flex: 1 1 12rem;
+    display: grid;
+    font-size: var(--text-sm);
+  }
+  .date__text strong {
+    font-weight: 500;
+  }
+  .date__text span {
+    font-size: var(--text-xs);
+    color: var(--q-dim);
+  }
+  .date input {
+    min-height: var(--tap);
+    padding: 0 0.7rem;
+    border: 1px solid var(--q-line);
+    border-radius: var(--radius-control);
+    background: none;
+    color: var(--q-text);
+    color-scheme: dark;
+    font: inherit;
+  }
+
+  .people {
+    margin-top: var(--space-5);
+  }
+  .people__label {
+    margin-bottom: var(--space-2);
+    font-weight: 500;
+  }
+
+  /* ----- "Other": a text box that opens under the options ----- */
+  .other {
+    margin-top: var(--space-4);
+    animation: q-in 0.25s ease-out both;
+  }
+  .other__label {
+    display: block;
+    margin-bottom: var(--space-2);
+    font-size: var(--text-sm);
+    font-weight: 500;
+  }
+  .other__input {
+    width: 100%;
+    min-height: var(--tap);
+    padding: 0 0.9rem;
+    border: 1px solid var(--q-line);
+    border-radius: var(--radius-control);
+    background: rgb(243 239 230 / 0.05);
+    color: var(--q-text);
+  }
+  .other__input::placeholder {
+    color: var(--q-dim);
+  }
+  .other__input:focus {
+    outline: none;
+    border-color: var(--color-saffron);
+    box-shadow: 0 0 0 3px rgb(217 138 31 / 0.22);
+  }
+  .other__money {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    max-width: 14rem;
+    font-family: var(--mono);
+    color: var(--q-muted);
+  }
+
+  /* ----- Your saved trips ----- */
+  .saved {
+    margin: 0 0 var(--space-7);
+    color: var(--color-white);
+  }
+  .saved__title {
+    font-family: var(--font-display);
+    font-weight: 400;
+    font-size: var(--text-lg);
+  }
+  .saved__list {
+    display: grid;
+    gap: 0;
+    border-top: 1px solid rgb(255 255 255 / 0.25);
+    margin: var(--space-3) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .saved :global(.sv) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+    position: relative;
+    padding: var(--space-3) 0 var(--space-3) var(--space-4);
+    border-bottom: 1px solid rgb(255 255 255 / 0.25);
+  }
+  /* The trip on screen: orange edge, like a picked answer */
+  .saved :global(.sv.is-open)::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: var(--space-3);
+    bottom: var(--space-3);
+    width: 2px;
+    background: var(--color-saffron);
+  }
+  .saved :global(.sv__photo) {
+    width: 52px;
+    height: 52px;
+    border-radius: 12px;
+    object-fit: cover;
+  }
+  .saved :global(.sv__text) {
+    flex: 1 1 12rem;
+    min-width: 0;
+  }
+  .saved :global(.sv__name) {
+    font-weight: 600;
+  }
+  .saved :global(.sv__meta) {
+    font-size: var(--text-xs);
+    color: rgb(255 255 255 / 0.75);
+  }
+  .saved :global(.sv__btn) {
+    min-height: 38px;
+    padding: 0 0.9rem;
+    border: 1px solid rgb(255 255 255 / 0.4);
+    border-radius: var(--radius-pill);
+    background: transparent;
+    color: var(--color-white);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    cursor: pointer;
+  }
+  .saved :global(.sv__btn--open) {
+    border-color: var(--color-saffron);
+    background: var(--color-saffron);
+  }
+  .saved :global(.sv__btn:hover) {
+    background: rgb(255 255 255 / 0.12);
+  }
+  .saved :global(.sv__btn--open:hover) {
+    background: var(--color-saffron-dark);
+  }
+
+  /* ----- Sticky bottom bar ----- */
+  .qfoot {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-4) 0;
+    border-top: 1px solid var(--q-line);
+    background: color-mix(in srgb, var(--q-bg) 92%, transparent);
+    backdrop-filter: blur(8px);
+  }
+  .qfoot__status {
+    flex: 1;
+    min-width: 0;
+  }
+  .qfoot__count {
+    font-family: var(--mono);
+    font-size: 0.8rem;
+    color: var(--q-dim);
+  }
+  .qfoot__count strong {
+    font-weight: 400;
+    color: var(--q-text);
+  }
+  .quiz__error {
+    font-size: var(--text-xs);
+    font-weight: 600;
+    color: #a3361b;
+  }
+  .quiz__error:empty {
+    display: none;
+  }
+  .pillbtn {
+    min-height: 46px;
+    padding: 0 1.6rem;
+    border-radius: var(--radius-pill);
+    font-size: var(--text-sm);
+    font-weight: 700;
+    cursor: pointer;
+    transition:
+      background-color 0.15s ease,
+      transform 0.1s ease;
+  }
+  .pillbtn:active {
+    transform: scale(0.97);
+  }
+  .pillbtn--ghost {
+    border: 1px solid #e6e2d9;
+    background: var(--color-white);
+  }
+  .pillbtn--ghost:hover {
+    background: #f5f4f0;
+  }
+  .pillbtn--primary {
+    min-width: 9rem;
+    border: 0;
+    background: var(--color-saffron);
+    color: var(--color-white);
+  }
+  .pillbtn--primary:hover {
+    background: var(--color-saffron-dark);
+  }
+  .qwrap .pillbtn--ghost {
+    border-color: var(--q-line);
+    background: none;
+    color: var(--q-text);
+  }
+  .qwrap .pillbtn--ghost:hover {
+    background: var(--q-hover);
+  }
+  .qwrap .quiz__error {
+    color: #ffe1d3;
+  }
+
+  :global(.button--ghost) {
+    background: transparent;
+    border: 1px solid var(--color-line);
+    color: inherit;
+  }
+  :global(.button--ghost:hover) {
+    background: rgb(0 0 0 / 0.05);
+  }
+
+  @keyframes q-in {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  /* =============================================================
+     RESULTS
+     ============================================================= */
+  .results {
+    color: var(--color-white);
+    animation: q-in 0.4s ease-out both;
+  }
+  .results__row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3) var(--space-4);
+  }
+  .results__head .button--ghost {
+    border-color: rgb(255 255 255 / 0.5);
+    color: var(--color-white);
+  }
+  .results__head .button--ghost:hover {
+    background: rgb(255 255 255 / 0.12);
+  }
+  .results__title {
+    font-family: var(--font-display);
+    font-weight: 400;
+    font-size: var(--text-xl);
+  }
+  .results__title:focus {
+    outline: none;
+    box-shadow: none;
+  }
+  .summary {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin: var(--space-3) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .summary :global(button) {
+    min-height: 36px;
+    padding: 0 0.8rem;
+    border: 1px solid rgb(255 255 255 / 0.35);
+    border-radius: var(--radius-pill);
+    background: rgb(0 0 0 / 0.12);
+    color: var(--color-white);
+    font-size: var(--text-xs);
+    cursor: pointer;
+  }
+  .summary :global(button:hover) {
+    background: rgb(0 0 0 / 0.25);
+  }
+
+
+  .results__tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+  .results__tools .button--ghost {
+    border-color: rgb(255 255 255 / 0.5);
+    color: var(--color-white);
+  }
+  .results__tools .button--ghost:hover {
+    background: rgb(255 255 255 / 0.12);
+  }
+
+  /* ----- Refine these plans (ask again) ----- */
+  .refine {
+    margin-top: var(--space-4);
+    border-radius: 18px;
+    background: var(--color-white);
+    color: var(--color-ink);
+    overflow: hidden;
+  }
+  .refine summary {
+    display: grid;
+    gap: 2px;
+    padding: var(--space-4) var(--space-5);
+    padding-right: 3.5rem;
+    position: relative;
+    cursor: pointer;
+    list-style: none;
+  }
+  .refine summary::-webkit-details-marker {
+    display: none;
+  }
+  .refine summary::after {
+    content: "+";
+    position: absolute;
+    right: var(--space-5);
+    top: 50%;
+    transform: translateY(-50%);
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: #f3f1ec;
+    font-size: 1.2rem;
+    transition: transform 0.2s ease;
+  }
+  .refine[open] summary::after {
+    transform: translateY(-50%) rotate(45deg);
+  }
+  .refine__title {
+    font-family: var(--font-display);
+    font-size: var(--text-md);
+  }
+  .refine__hint {
+    font-size: var(--text-sm);
+    color: var(--color-ink-muted);
+  }
+  .refine__body {
+    padding: 0 var(--space-5) var(--space-5);
+    border-top: 1px solid #eeebe4;
+  }
+  .refine__q {
+    margin-top: var(--space-4);
+    font-weight: 600;
+  }
+  .refine__chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-top: var(--space-2);
+  }
+  .rchip {
+    min-height: 38px;
+    padding: 0 0.95rem;
+    border: 1px solid #e6e2d9;
+    border-radius: var(--radius-pill);
+    background: var(--color-white);
+    font-size: var(--text-sm);
+    font-weight: 500;
+    cursor: pointer;
+    transition:
+      background-color 0.15s ease,
+      border-color 0.15s ease;
+  }
+  .rchip:hover {
+    border-color: #cfc8ba;
+  }
+  .rchip[aria-pressed="true"] {
+    border-color: var(--color-saffron);
+    background: #fff1dc;
+    color: var(--color-saffron-dark);
+    font-weight: 600;
+  }
+  .rchip[aria-pressed="true"]::before {
+    content: "✓ ";
+  }
+  .refine__days {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    margin-top: var(--space-2);
+    font-weight: 600;
+  }
+  .refine__days output {
+    font-family: var(--font-display);
+    font-size: var(--text-xl);
+  }
+  .round--sm {
+    width: 38px;
+    height: 38px;
+    font-size: 1.2rem;
+  }
+  .refine__text {
+    width: 100%;
+    margin-top: var(--space-2);
+    padding: var(--space-3);
+    border: 1.5px solid #e6e2d9;
+    border-radius: var(--radius-control);
+    resize: vertical;
+    font: inherit;
+  }
+  .refine__text:focus {
+    outline: none;
+    border-color: var(--color-saffron);
+  }
+  .refine__go {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-3);
+    margin-top: var(--space-4);
+  }
+  .refine__status {
+    flex: 1;
+    font-size: var(--text-sm);
+    color: var(--color-ink-muted);
+  }
+
+  /* ----- Plan cards: one big photo each, the words on it ----- */
+  .options {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+    gap: var(--space-4);
+    margin-top: var(--space-6);
+  }
+  .options :global(.opt) {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: var(--space-6);
+    min-height: clamp(31rem, 40vw, 36rem);
+    padding: var(--space-4);
+    overflow: hidden;
+    text-align: left;
+    border: 0;
+    border-radius: 22px;
+    background: var(--color-pond-deep);
+    color: var(--color-white);
+    box-shadow: 0 24px 48px -30px rgb(0 0 0 / 0.75);
+    cursor: pointer;
+    transition:
+      transform 0.4s cubic-bezier(0.2, 0.7, 0.2, 1),
+      box-shadow 0.4s ease;
+  }
+  .options :global(.opt:hover) {
+    transform: translateY(-6px);
+    box-shadow: 0 36px 60px -30px rgb(0 0 0 / 0.85);
+  }
+  .options :global(.opt:focus-visible) {
+    outline: 3px solid var(--color-white);
+    outline-offset: 4px;
+  }
+  .options :global(.opt.is-chosen) {
+    box-shadow:
+      0 0 0 3px var(--color-saffron),
+      0 24px 48px -30px rgb(0 0 0 / 0.75);
+  }
+  .options :global(.opt__media) {
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    overflow: hidden;
+  }
+  .options :global(.opt__media img) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 0.9s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  .options :global(.opt:hover .opt__media img) {
+    transform: scale(1.06);
+  }
+  .results :global(.opt__noimg) {
+    display: block;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(150deg, var(--color-pond-deep), var(--color-pond));
+  }
+  .options :global(.opt__shade) {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(
+      180deg,
+      rgb(12 20 16 / 0.55) 0%,
+      rgb(12 20 16 / 0) 20%,
+      rgb(12 20 16 / 0) 60%,
+      rgb(12 20 16 / 0.35) 100%
+    );
+  }
+  .options :global(.opt__top) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+  .results :global(.opt__letter) {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 0.35rem 0.75rem;
+    border-radius: var(--radius-pill);
+    background: rgb(255 255 255 / 0.16);
+    backdrop-filter: blur(10px);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .results :global(.opt__letter .dot) {
+    margin: 0;
+  }
+  .options :global(.badges) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+  }
+  .options :global(.badges:empty) {
+    display: none;
+  }
+  .options :global(.badge) {
+    padding: 0.3rem 0.7rem;
+    border-radius: var(--radius-pill);
+    background: rgb(255 255 255 / 0.92);
+    color: var(--color-ink);
+    font-size: 0.72rem;
+    font-weight: 700;
+  }
+  .options :global(.badge--chosen) {
+    background: var(--color-saffron);
+    color: var(--color-white);
+  }
+  .options :global(.opt__body) {
+    display: grid;
+    gap: var(--space-2);
+    padding: var(--space-5);
+    border: 1px solid rgb(143 201 169 / 0.22);
+    border-radius: var(--radius-lg);
+    background: rgb(44 68 56 / 0.9);
+    backdrop-filter: blur(12px);
+    color: #fbf8f2;
+  }
+  .options :global(.opt__faces) {
+    display: flex;
+    margin-bottom: var(--space-1);
+  }
+  .options :global(.opt__faces img),
+  .options :global(.opt__faces span) {
+    width: 38px;
+    height: 38px;
+    border: 2px solid rgb(255 255 255 / 0.9);
+    border-radius: 50%;
+    object-fit: cover;
+  }
+  .options :global(.opt__faces > * + *) {
+    margin-left: -10px;
+  }
+  .options :global(.opt__faces span) {
+    display: grid;
+    place-items: center;
+    background: rgb(12 20 16 / 0.7);
+    font-size: 0.72rem;
+    font-weight: 700;
+  }
+  .options :global(.opt__title) {
+    font-family: var(--font-display);
+    font-size: clamp(1.6rem, 2.2vw, 2rem);
+    line-height: 1.05;
+  }
+  .options :global(.opt__blurb) {
+    font-size: var(--text-sm);
+    line-height: 1.45;
+    color: rgb(251 248 242 / 0.85);
+  }
+  .results :global(.opt__route),
+  .results :global(.phero__route) {
+    display: flex;
+    flex-wrap: wrap;
+    row-gap: 2px;
+    font-size: var(--text-xs);
+    font-weight: 600;
+  }
+  .results :global(.opt__route span + span::before),
+  .results :global(.phero__route span + span::before) {
+    content: "→";
+    margin: 0 0.4em;
+    opacity: 0.6;
+  }
+  .results :global(.opt__loop) {
+    font-weight: 400;
+    opacity: 0.75;
+  }
+  .options :global(.opt__stats) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    font-size: var(--text-xs);
+    color: rgb(255 255 255 / 0.75);
+  }
+  .options :global(.opt__stats strong) {
+    color: var(--color-white);
+  }
+  .options :global(.opt__foot) {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--space-2);
+    margin-top: var(--space-2);
+    padding-top: var(--space-3);
+    border-top: 1px solid rgb(255 255 255 / 0.2);
+  }
+  .options :global(.opt__cost) {
+    font-size: var(--text-lg);
+    font-weight: 700;
+    line-height: 1;
+  }
+  .options :global(.opt__cost small) {
+    display: block;
+    margin-top: 5px;
+    font-size: 0.72rem;
+    font-weight: 500;
+    color: rgb(255 255 255 / 0.75);
+  }
+  .options :global(.opt__go) {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 6px;
+    min-height: 38px;
+    padding: 0 0.9rem;
+    border-radius: var(--radius-pill);
+    background: rgb(255 255 255 / 0.14);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    transition:
+      background 0.25s ease,
+      gap 0.25s ease;
+  }
+  .options :global(.opt:hover .opt__go),
+  .options :global(.opt:focus-visible .opt__go) {
+    gap: 10px;
+    background: var(--color-saffron);
+  }
+
+  /* ----- One plan open: big header ----- */
+  .results :global(.phero) {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: var(--space-6);
+    min-height: clamp(32rem, 72vh, 44rem);
+    padding: var(--space-5);
+    overflow: hidden;
+    border-radius: 28px;
+    background: var(--color-pond-deep);
+    color: var(--color-white);
+    box-shadow: 0 30px 60px -36px rgb(0 0 0 / 0.8);
+  }
+  .results :global(.phero__media) {
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    gap: 3px;
+    overflow: hidden;
+    background: var(--color-pond-deep);
+  }
+  .results :global(.phero__media img) {
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    object-fit: cover;
+  }
+  .results :global(.phero__media--1) {
+    grid-template-columns: 1fr;
+  }
+  .results :global(.phero__media--3) {
+    grid-template-rows: 1fr 1fr;
+  }
+  .results :global(.phero__media--3 img:first-child) {
+    grid-row: span 2;
+  }
+  .results :global(.phero__media--4) {
+    grid-template-rows: repeat(3, 1fr);
+  }
+  .results :global(.phero__media--4 img:first-child) {
+    grid-row: span 3;
+  }
+  .results :global(.phero__shade) {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background:
+      linear-gradient(180deg, rgb(12 20 16 / 0.5) 0%, rgb(12 20 16 / 0) 22%),
+      linear-gradient(90deg, rgb(12 20 16 / 0.9) 0%, rgb(12 20 16 / 0.65) 45%, rgb(12 20 16 / 0.15) 80%),
+      linear-gradient(0deg, rgb(12 20 16 / 0.75) 0%, rgb(12 20 16 / 0) 55%);
+  }
+  .results :global(.phero__bar) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+  .results :global(.phero__back),
+  .results :global(.phero__switch) {
+    border-radius: var(--radius-pill);
+    background: rgb(255 255 255 / 0.16);
+    backdrop-filter: blur(12px);
+  }
+  .results :global(.phero__back) {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: var(--tap);
+    padding: 0 1.1rem 0 0.9rem;
+    border: 0;
+    color: var(--color-white);
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s ease;
+  }
+  .results :global(.phero__back:hover) {
+    background: rgb(255 255 255 / 0.28);
+  }
+  .results :global(.phero__switch) {
+    display: flex;
+    gap: 2px;
+    padding: 4px;
+  }
+  .results :global(.phero__switch button) {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 44px;
+    min-height: 38px;
+    padding: 0 0.75rem;
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: transparent;
+    color: var(--color-white);
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .results :global(.phero__switch .dot) {
+    margin: 0;
+  }
+  .results :global(.phero__switch button:hover) {
+    background: rgb(255 255 255 / 0.16);
+  }
+  .results :global(.phero__switch button[aria-pressed="true"]) {
+    background: var(--color-white);
+    color: var(--color-ink);
+  }
+  .results :global(.phero__body) {
+    display: grid;
+    gap: var(--space-3);
+    max-width: 46rem;
+  }
+  .results :global(.phero__kicker) {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: var(--text-xs);
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+  .results :global(.phero__kicker .dot) {
+    margin: 0;
+  }
+  .results :global(.phero__title) {
+    font-family: var(--font-display);
+    font-weight: 400;
+    font-size: clamp(2.4rem, 4.2vw, 4rem);
+    line-height: 0.98;
+  }
+  .results :global(.phero__title:focus),
+  .results :global(.phero__title:focus-visible) {
+    outline: none;
+    box-shadow: none;
+  }
+  .results :global(.phero__blurb) {
+    max-width: 36rem;
+    font-size: var(--text-md);
+    line-height: 1.45;
+    color: rgb(255 255 255 / 0.88);
+  }
+  .results :global(.phero__route) {
+    font-size: var(--text-sm);
+  }
+  .results :global(.phero__row) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--space-4) var(--space-6);
+    margin-top: var(--space-3);
+    padding-top: var(--space-4);
+    border-top: 1px solid rgb(255 255 255 / 0.22);
+  }
+  .results :global(.phero__stats) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3) var(--space-6);
+    margin: 0;
+  }
+  .results :global(.phero__stats dt) {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: rgb(255 255 255 / 0.75);
+  }
+  .results :global(.phero__stats dd) {
+    margin: 2px 0 0;
+    font-size: var(--text-lg);
+    font-weight: 700;
+  }
+  .results :global(.phero__stats dd small) {
+    font-size: var(--text-xs);
+    font-weight: 500;
+  }
+  .results :global(.phero__stats .est) {
+    padding: 0 0.35rem;
+    border-radius: 4px;
+    background: rgb(255 255 255 / 0.18);
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  .results :global(.phero__buttons) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+  .results :global(.phero__btn) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5em;
+    min-height: 48px;
+    line-height: 1.2;
+    text-decoration: none;
+    padding: 0 1.4rem;
+    border: 1px solid var(--color-saffron);
+    border-radius: var(--radius-pill);
+    background: var(--color-saffron);
+    color: var(--color-white);
+    font-weight: 700;
+    cursor: pointer;
+    transition:
+      filter 0.2s ease,
+      background 0.2s ease;
+  }
+  .results :global(.phero__btn:hover) {
+    filter: brightness(1.08);
+  }
+  .results :global(.phero__btn--ghost) {
+    border-color: rgb(255 255 255 / 0.6);
+    background: rgb(255 255 255 / 0.08);
+    backdrop-filter: blur(10px);
+  }
+  .results :global(.phero__btn--ghost:hover) {
+    background: rgb(255 255 255 / 0.2);
+  }
+
+  /* Overview shows the cards; an open plan shows only itself */
+  .results.is-focus .results__head,
+  .results.is-focus .refine,
+  .results.is-focus .options,
+  .results.is-focus [data-compare],
+  .planner.is-focus .saved {
+    display: none;
+  }
+  .results:not(.is-focus) .planhead,
+  .results:not(.is-focus) .results__body,
+  .results:not(.is-focus) .book,
+  .results:not(.is-focus) .budget {
+    display: none;
+  }
+
+  /* ----- Comparison table ----- */
+  .results :global(.compare) {
+    margin-top: var(--space-4);
+    padding: var(--space-3) var(--space-5);
+    border-radius: var(--radius-lg);
+    background: rgb(20 34 27 / 0.45);
+  }
+  .results :global(.compare summary) {
+    min-height: var(--tap);
+    display: flex;
+    align-items: center;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .results :global(.compare table) {
+    width: 100%;
+    min-width: 36rem;
+    border-collapse: collapse;
+    font-size: var(--text-sm);
+  }
+  .results :global(.compare th),
+  .results :global(.compare td) {
+    padding: var(--space-2) var(--space-3);
+    border-bottom: 1px solid rgb(255 255 255 / 0.15);
+    text-align: left;
+    vertical-align: top;
+  }
+  .results :global(.compare thead th small) {
+    font-weight: 400;
+    opacity: 0.8;
+  }
+  .results :global(.compare .est) {
+    background: rgb(255 255 255 / 0.15);
+    color: rgb(255 255 255 / 0.85);
+  }
+  .results :global(.dot) {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    margin-right: 6px;
+    border-radius: 50%;
+    background: var(--acc-0);
+  }
+  .results :global(.dot--1) {
+    background: var(--acc-1);
+  }
+  .results :global(.dot--2) {
+    background: var(--acc-2);
+  }
+  .results :global(.dot--3) {
+    background: var(--acc-3);
+  }
+
+  /* ----- Open plan: header and map side by side, days in a row below ----- */
+  :global(body) {
+    overflow-x: clip; /* the full-width days band must not add a sideways scroll */
+  }
+  .planhead {
+    display: grid;
+    grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+  .planhead > [data-hero] {
+    display: grid;
+  }
+  .routemap {
+    position: relative;
+    min-height: 100%;
+    overflow: hidden;
+    border-radius: 28px;
+    background: #dcebf0;
+    color: var(--color-ink);
+    box-shadow: 0 30px 60px -36px rgb(0 0 0 / 0.8);
+  }
+  .routemap__svg {
+    position: absolute;
+    inset: var(--space-4) var(--space-4) 6.5rem;
+    width: calc(100% - var(--space-4) * 2);
+    height: calc(100% - var(--space-4) - 6.5rem);
+  }
+  .routemap__legend {
+    position: absolute;
+    right: var(--space-3);
+    bottom: var(--space-3);
+    left: var(--space-3);
+    padding: var(--space-3) var(--space-4);
+    border-radius: 18px;
+    background: rgb(255 255 255 / 0.9);
+    backdrop-filter: blur(10px);
+  }
+  /* The days: a light band across the page that fades in and out of the green */
+  .results__body {
+    --fade: 9rem;
+    margin: 0 calc(50% - 50vw);
+    padding: calc(var(--fade) + var(--space-2)) calc(50vw - 50%) calc(var(--fade) + var(--space-4));
+    background: linear-gradient(
+      180deg,
+      rgb(247 245 239 / 0) 0,
+      var(--color-sandstone) var(--fade),
+      var(--color-sandstone) calc(100% - var(--fade)),
+      rgb(247 245 239 / 0) 100%
+    );
+    color: var(--color-ink);
+  }
+  .plan:focus {
+    outline: none;
+  }
+  .plan :global(.days__title) {
+    margin-bottom: var(--space-5);
+    font-family: var(--font-display);
+    font-weight: 400;
+    font-size: var(--text-xl);
+  }
+  .plan :global(.days__title span) {
+    margin-left: var(--space-2);
+    font-family: var(--font-body);
+    font-size: var(--text-sm);
+    color: var(--color-ink-muted);
+  }
+  .routemap__near {
+    fill: #efe9dc;
+    stroke: #fff;
+    stroke-width: 0.8;
+  }
+  .routemap__land {
+    fill: #c9dcc5;
+    stroke: var(--color-pond-deep);
+    stroke-width: 1;
+    stroke-linejoin: round;
+  }
+  .routemap :global(.route) {
+    --acc: var(--acc-0);
+  }
+  .routemap :global(.route--1) {
+    --acc: var(--acc-1);
+  }
+  .routemap :global(.route--2) {
+    --acc: var(--acc-2);
+  }
+  .routemap :global(.route--3) {
+    --acc: var(--acc-3);
+  }
+  .routemap :global(.route-line) {
+    fill: none;
+    stroke: var(--acc);
+    stroke-width: 2.5;
+    stroke-dasharray: 6 5;
+    stroke-linecap: round;
+    animation: dash 1.2s linear infinite;
+  }
+  .routemap :global(.pin circle) {
+    fill: var(--color-pond-deep);
+    stroke: #fff;
+    stroke-width: 2;
+    transition: fill 0.15s ease;
+  }
+  .routemap :global(.pin text) {
+    fill: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    text-anchor: middle;
+    dominant-baseline: central;
+    pointer-events: none;
+  }
+  .routemap :global(.pin.is-lit circle) {
+    fill: var(--acc);
+  }
+  .routemap :global(.pin-home) {
+    fill: #c8102e;
+    stroke: #fff;
+    stroke-width: 2.5;
+  }
+  .routemap :global(.pin-spot) {
+    fill: var(--color-jade);
+    stroke: var(--color-pond-deep);
+    stroke-width: 1.5;
+  }
+  .routemap :global(.pin-label) {
+    fill: var(--color-ink);
+    font-size: 11px;
+    font-weight: 600;
+    paint-order: stroke;
+    stroke: #fff;
+    stroke-width: 3px;
+    stroke-linejoin: round;
+  }
+  .routemap__key {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--text-xs);
+    color: var(--color-ink-muted);
+  }
+  .routemap__key li {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .k {
+    display: inline-grid;
+    place-items: center;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    font-size: 9px;
+    font-weight: 700;
+    color: #fff;
+  }
+  .k--stop {
+    background: var(--color-pond-deep);
+  }
+  .k--home {
+    background: #c8102e;
+  }
+  .k--spot {
+    background: var(--color-jade);
+    border: 1.5px solid var(--color-pond-deep);
+  }
+  .routemap__note {
+    margin-top: var(--space-2);
+    font-size: var(--text-xs);
+    color: var(--color-ink-muted);
+  }
+  @keyframes dash {
+    to {
+      stroke-dashoffset: -22;
+    }
+  }
+
+  /* =============================================================
+     DAYS (rendered by scripts/plan/view.ts)
+     ============================================================= */
+  .plan :global(.warn) {
+    margin-bottom: var(--space-4);
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-control);
+    background: #fff3d6;
+    color: var(--color-ink);
+    font-size: var(--text-sm);
+  }
+  .plan :global(.day) {
+    margin-bottom: var(--space-7);
+    animation: q-in 0.35s ease-out both;
+  }
+  .plan :global(.day__head) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--space-2);
+    padding-bottom: var(--space-3);
+    border-bottom: 1px solid var(--color-line);
+  }
+  .plan :global(.day__date) {
+    font-size: var(--text-xs);
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--color-saffron-dark);
+  }
+  .plan :global(.day__title) {
+    font-family: var(--font-display);
+    font-weight: 400;
+    font-size: clamp(1.8rem, 3vw, 2.4rem);
+    line-height: 1.1;
+  }
+  .plan :global(.day__cost) {
+    font-size: var(--text-sm);
+    color: var(--color-ink-muted);
+  }
+  .plan :global(.day__cost strong) {
+    color: var(--color-ink);
+  }
+  .plan :global(.items) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-5);
+    margin: var(--space-4) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .plan :global(.leg),
+  .plan :global(.note) {
+    display: flex;
+    gap: var(--space-2);
+    align-items: baseline;
+    font-size: var(--text-sm);
+    color: var(--color-ink-muted);
+  }
+  .plan :global(.leg__icon) {
+    flex: none;
+    width: 1.4rem;
+    text-align: center;
+  }
+  .plan :global(.link) {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--color-saffron-dark);
+    font-weight: 600;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+  .plan :global(.est) {
+    display: inline-block;
+    padding: 0 0.35rem;
+    border-radius: var(--radius-sm);
+    background: #efe9dc;
+    color: var(--color-ink-muted);
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    vertical-align: 0.1em;
+  }
+  :global(.official) {
+    background: #dff0e6 !important;
+    color: #1f5b3d !important;
+  }
+
+  /* A place to visit */
+  .plan :global(.stop) {
+    display: grid;
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    gap: var(--space-4) var(--space-5);
+    align-items: start;
+  }
+  .plan :global(.stop.is-lit .stop__photo) {
+    box-shadow: 0 0 0 3px var(--color-saffron);
+  }
+  .plan :global(.stop__media) {
+    display: grid;
+    gap: var(--space-3);
+  }
+  .plan :global(.stop__pic) {
+    position: relative;
+  }
+  .plan :global(.stop__media .vids) {
+    grid-template-columns: minmax(0, 1fr);
+    margin-top: 0;
+  }
+  .plan :global(.stop.is-new) {
+    animation: flash-new 1.6s ease-out;
+  }
+  :global(.noimg) {
+    display: grid;
+    place-items: center;
+    background: linear-gradient(135deg, var(--color-pond-soft), var(--color-pond-deep));
+    color: var(--color-white);
+    font-family: var(--font-display);
+    font-size: 2rem;
+  }
+  .plan :global(.stop__photo) {
+    width: 100%;
+    aspect-ratio: 16 / 10;
+    object-fit: cover;
+    border-radius: 10px;
+    transition: box-shadow 0.2s ease;
+  }
+  .plan :global(.stop__num) {
+    position: absolute;
+    top: 6px;
+    left: 6px;
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: var(--color-pond-deep);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 700;
+    box-shadow: 0 0 0 2px #fff;
+  }
+  .plan :global(.stop__play) {
+    position: absolute;
+    right: 6px;
+    bottom: 6px;
+    min-height: 32px;
+    padding: 0 0.6rem;
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: rgb(0 0 0 / 0.7);
+    color: #fff;
+    font-size: var(--text-xs);
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .plan :global(.stop__kicker) {
+    font-size: var(--text-xs);
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--color-ink-muted);
+  }
+  .plan :global(.stop__name) {
+    margin-top: 2px;
+    font-family: var(--font-display);
+    font-weight: 400;
+    font-size: var(--text-lg);
+    line-height: 1.15;
+  }
+  .plan :global(.stop__time) {
+    margin-top: var(--space-1);
+    font-size: var(--text-sm);
+  }
+  .plan :global(.stop__clock) {
+    font-weight: 700;
+  }
+  .plan :global(.stop__checks) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 4px;
+  }
+  .plan :global(.check) {
+    padding: 0.1rem 0.5rem;
+    border-radius: var(--radius-pill);
+    background: #f1ede4;
+    color: var(--color-ink-muted);
+    font-size: 0.72rem;
+    font-weight: 600;
+  }
+  .plan :global(.check--ok) {
+    background: #dff0e6;
+    color: #1f5b3d;
+  }
+  .plan :global(.check--warn) {
+    background: #fde7d6;
+    color: #8a3b12;
+  }
+  .plan :global(.stop__fee) {
+    margin-top: var(--space-2);
+    font-size: var(--text-sm);
+  }
+  .plan :global(.stop__tools) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-top: var(--space-3);
+  }
+  :global(.change) {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 38px;
+    padding: 0 0.9rem;
+    border: 1.5px solid var(--color-saffron);
+    border-radius: var(--radius-pill);
+    background: #fff7ea;
+    color: var(--color-saffron-dark);
+    font-size: var(--text-sm);
+    font-weight: 700;
+    cursor: pointer;
+    transition:
+      background-color 0.15s ease,
+      color 0.15s ease;
+  }
+  :global(.change:hover) {
+    background: var(--color-saffron);
+    color: var(--color-white);
+  }
+  :global(.change--small) {
+    min-height: 34px;
+    margin-top: var(--space-2);
+    font-size: var(--text-xs);
+  }
+  :global(.mini) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 38px;
+    padding: 0 0.8rem;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-pill);
+    background: var(--color-white);
+    color: var(--color-ink);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+  }
+  :global(.mini:hover) {
+    border-color: var(--color-ink-muted);
+  }
+
+  /* Details (hours, tickets, menus, rooms) */
+  .plan :global(details) {
+    margin-top: var(--space-2);
+    font-size: var(--text-sm);
+  }
+  .plan :global(summary) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 36px;
+    font-weight: 600;
+    color: var(--color-saffron-dark);
+    cursor: pointer;
+  }
+  .plan :global(.facts),
+  .chooser :global(.alt__facts) {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: var(--space-2) var(--space-4);
+    margin: var(--space-2) 0 0;
+  }
+  .plan :global(.facts dt),
+  .chooser :global(.alt__facts dt) {
+    font-weight: 600;
+  }
+  .plan :global(.facts dd),
+  .chooser :global(.alt__facts dd) {
+    min-width: 0;
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+  .plan :global(.facts--row) {
+    grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+    gap: var(--space-4) var(--space-5);
+    margin-top: var(--space-3);
+  }
+  .plan :global(.facts--row > div) {
+    min-width: 0;
+  }
+  .plan :global(.facts--row > div:first-child) {
+    grid-column: 1 / -1;
+  }
+  .plan :global(.facts--row dt) {
+    margin-bottom: 4px;
+    font-size: 0.72rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--color-ink-muted);
+  }
+  .plan :global(.facts ul) {
+    margin: 0;
+    padding-left: 1.1rem;
+  }
+  :global(.na) {
+    color: var(--color-ink-muted);
+    font-style: italic;
+  }
+  .plan :global(.src),
+  .chooser :global(.src) {
+    font-size: var(--text-xs);
+    color: var(--color-ink-muted);
+  }
+  .plan :global(.gallery) {
+    display: flex;
+    gap: var(--space-2);
+    overflow-x: auto;
+    margin-top: var(--space-2);
+    padding-bottom: var(--space-1);
+  }
+  .plan :global(.gallery img) {
+    flex: none;
+    width: 8rem;
+    height: 5.5rem;
+    object-fit: cover;
+    border-radius: var(--radius-sm);
+  }
+  .plan :global(.menu) {
+    margin: var(--space-1) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .plan :global(.menu li) {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: 2px 0;
+    border-bottom: 1px dotted var(--color-line);
+  }
+
+  /* Videos of a place: thumbnails that play in the shared player */
+  .plan :global(.vids) {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+    gap: var(--space-3);
+    margin-top: var(--space-3);
+  }
+  /* Video tiles: a cinematic thumbnail, the title on the picture */
+  .plan :global(.vid) {
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+    border-radius: 18px;
+    background: var(--color-ink);
+    color: var(--color-white);
+    text-align: left;
+    cursor: pointer;
+    box-shadow: 0 18px 36px -22px rgb(0 0 0 / 0.7);
+    transition:
+      transform 0.35s cubic-bezier(0.2, 0.7, 0.2, 1),
+      box-shadow 0.35s ease;
+  }
+  .plan :global(.vid:hover) {
+    transform: translateY(-3px);
+    box-shadow: 0 26px 48px -24px rgb(0 0 0 / 0.8);
+  }
+  .plan :global(.vid img) {
+    grid-area: 1 / 1;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+    transition: transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  .plan :global(.vid:hover img) {
+    transform: scale(1.05);
+  }
+  /* Shade so the words read on any picture, plus a "Video" tag */
+  .plan :global(.vid::before) {
+    content: "";
+    grid-area: 1 / 1;
+    z-index: 1;
+    background:
+      radial-gradient(circle at 50% 50%, rgb(0 0 0 / 0) 30%, rgb(0 0 0 / 0.25) 100%),
+      linear-gradient(180deg, rgb(0 0 0 / 0) 45%, rgb(10 14 12 / 0.88) 100%);
+    transition: background-color 0.3s ease;
+  }
+  .plan :global(.vid:hover::before) {
+    background-color: rgb(0 0 0 / 0.08);
+  }
+  .plan :global(.vid::after) {
+    content: "▶ Video";
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    z-index: 2;
+    padding: 0.25rem 0.6rem;
+    border-radius: var(--radius-pill);
+    background: rgb(255 255 255 / 0.18);
+    backdrop-filter: blur(10px);
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .plan :global(.vid__play),
+  .plan :global(.vid__text) {
+    position: relative;
+    z-index: 2;
+  }
+  .plan :global(.vid__play) {
+    grid-area: 1 / 1;
+    place-self: center;
+    display: grid;
+    place-items: center;
+    width: 68px;
+    height: 68px;
+    padding-left: 5px;
+    border-radius: 50%;
+    background: var(--color-saffron);
+    font-size: 1.5rem;
+    box-shadow:
+      0 0 0 8px rgb(255 255 255 / 0.22),
+      0 12px 28px -8px rgb(0 0 0 / 0.7);
+    transition:
+      transform 0.3s cubic-bezier(0.2, 0.7, 0.2, 1),
+      box-shadow 0.3s ease;
+  }
+  .plan :global(.vid:hover .vid__play),
+  .plan :global(.vid:focus-visible .vid__play) {
+    transform: scale(1.1);
+    box-shadow:
+      0 0 0 14px rgb(255 255 255 / 0.18),
+      0 16px 34px -8px rgb(0 0 0 / 0.75);
+  }
+  .plan :global(.vid__text) {
+    grid-area: 1 / 1;
+    align-self: end;
+    display: grid;
+    gap: 2px;
+    padding: 1rem 1.1rem 1rem;
+    font-size: var(--text-sm);
+    line-height: 1.3;
+  }
+  .plan :global(.vid__text strong) {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    color: var(--color-white);
+    font-family: var(--font-display);
+    font-size: var(--text-md);
+    font-weight: 400;
+    text-shadow: 0 1px 10px rgb(0 0 0 / 0.5);
+  }
+  .plan :global(.vid__text span) {
+    font-size: var(--text-xs);
+    color: rgb(255 255 255 / 0.78);
+  }
+  .plan :global(.vid:focus-visible) {
+    outline: 3px solid var(--color-saffron);
+    outline-offset: 3px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .plan :global(.vid),
+    .plan :global(.vid img),
+    .plan :global(.vid__play) {
+      transition: none;
+    }
+  }
+
+  /* Full menu and room list */
+  .plan :global(.menuwrap) {
+    margin-top: var(--space-3);
+  }
+  .plan :global(.menu__cols) {
+    columns: 2 18rem;
+    column-gap: var(--space-6);
+  }
+  .plan :global(.menu__sec) {
+    break-inside: avoid;
+    margin-bottom: var(--space-3);
+  }
+  .plan :global(.menu__title) {
+    margin-bottom: var(--space-1);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--color-ink-muted);
+  }
+  .plan :global(.menu li strong) {
+    flex: none;
+    white-space: nowrap;
+  }
+  .plan :global(.menu__foot) {
+    column-span: all;
+  }
+  .plan :global(.rooms) {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+    gap: var(--space-2);
+    margin: var(--space-2) 0;
+    padding: 0;
+    list-style: none;
+  }
+  .plan :global(.rooms li) {
+    padding: 0.55rem 0.8rem;
+    border: 1px solid var(--color-line);
+    border-radius: 10px;
+    background: var(--color-white);
+    font-weight: 600;
+  }
+
+  /* Food + stay */
+  .plan :global(.extras) {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+    gap: var(--space-5);
+    margin-top: var(--space-6);
+  }
+  .plan :global(.extra) {
+    font-size: var(--text-sm);
+  }
+  .plan :global(.extra .facts) {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+  .plan :global(.extra .facts dt) {
+    margin-top: var(--space-2);
+    font-size: 0.72rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--color-ink-muted);
+  }
+  .plan :global(.extra__label) {
+    font-size: var(--text-xs);
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--color-ink-muted);
+  }
+  .plan :global(.extra__name) {
+    font-weight: 600;
+  }
+  .plan :global(.extra--full) {
+    grid-column: 1 / -1;
+  }
+  .plan :global(.extra--full .extra__photo) {
+    height: 12rem;
+  }
+  .plan :global(.extra--full .extra__name) {
+    font-family: var(--font-display);
+    font-weight: 400;
+    font-size: var(--text-lg);
+  }
+  .plan :global(.extra__photo) {
+    width: 100%;
+    height: 7rem;
+    margin-bottom: var(--space-2);
+    object-fit: cover;
+    border-radius: var(--radius-sm);
+  }
+  .plan :global(.add) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: var(--space-4) var(--space-5);
+    border-top: 1px solid var(--color-line);
+  }
+  @keyframes flash-new {
+    0%,
+    30% {
+      box-shadow: 0 0 0 4px var(--color-saffron);
+    }
+    100% {
+      box-shadow: 0 0 0 4px transparent;
+    }
+  }
+
+  /* =============================================================
+     BUDGET TABLE
+     ============================================================= */
+  .budget {
+    margin-top: var(--space-6);
+    padding: var(--space-5);
+    border-radius: var(--radius-lg);
+    background: var(--color-sandstone);
+    color: var(--color-ink);
+  }
+  .budget__title {
+    font-family: var(--font-display);
+    font-weight: 400;
+    font-size: var(--text-lg);
+  }
+  :global(.table-wrap) {
+    overflow-x: auto;
+    margin-top: var(--space-3);
+  }
+  .budget :global(table) {
+    width: 100%;
+    min-width: 40rem;
+    border-collapse: collapse;
+    font-size: var(--text-sm);
+    font-variant-numeric: tabular-nums;
+  }
+  .budget :global(th),
+  .budget :global(td) {
+    padding: var(--space-2) var(--space-3);
+    border-bottom: 1px solid var(--color-line);
+    text-align: right;
+  }
+  .budget :global(th:first-child),
+  .budget :global(td:first-child) {
+    text-align: left;
+  }
+  .budget :global(thead th) {
+    font-size: var(--text-xs);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--color-ink-muted);
+  }
+  .budget :global(tfoot td) {
+    font-weight: 700;
+    border-bottom: 0;
+  }
+  .budget :global(tbody tr) {
+    transition: background-color 0.4s ease;
+  }
+  .budget :global(.budget__extra) {
+    margin-top: var(--space-3);
+    font-size: var(--text-sm);
+  }
+  .notes {
+    display: grid;
+    gap: var(--space-2);
+    margin-top: var(--space-5);
+    font-size: var(--text-sm);
+    color: rgb(255 255 255 / 0.88);
+  }
+
+  /* =============================================================
+     CHOOSER DIALOG ("Change this place")
+     ============================================================= */
+  .chooser {
+    width: min(100% - 1.5rem, 54rem);
+    max-height: min(92vh, 60rem);
+    margin: auto;
+    padding: 0;
+    border: 0;
+    border-radius: 20px;
+    background: var(--color-sandstone);
+    color: var(--color-ink);
+    box-shadow: 0 40px 80px -30px rgb(0 0 0 / 0.7);
+  }
+  .chooser[open] {
+    animation: pop 0.25s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+  .chooser::backdrop {
+    background: rgb(15 25 20 / 0.6);
+    backdrop-filter: blur(3px);
+  }
+  .chooser__panel {
+    position: relative;
+    padding: var(--space-6);
+  }
+  .chooser__close {
+    position: absolute;
+    top: var(--space-3);
+    right: var(--space-3);
+    width: var(--tap);
+    height: var(--tap);
+    border: 0;
+    border-radius: 50%;
+    background: var(--color-white);
+    font-size: 1.1rem;
+    cursor: pointer;
+  }
+  .chooser :global(.ch-kicker) {
+    font-size: var(--text-xs);
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--color-ink-muted);
+  }
+  .chooser :global(.ch-title) {
+    font-family: var(--font-display);
+    font-weight: 400;
+    font-size: var(--text-xl);
+  }
+  .chooser :global(.ch-current) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+    margin-top: var(--space-4);
+    padding: var(--space-3);
+    border-radius: 14px;
+    background: var(--color-white);
+  }
+  .chooser :global(.ch-current > div) {
+    flex: 1;
+  }
+  .chooser :global(.ch-current__photo) {
+    width: 56px;
+    height: 56px;
+    object-fit: cover;
+    border-radius: 10px;
+  }
+  .chooser :global(.ch-current__name) {
+    font-weight: 600;
+  }
+  .chooser :global(.ch-search) {
+    display: flex;
+    gap: var(--space-2);
+    margin-top: var(--space-4);
+  }
+  .chooser :global(.ch-search input),
+  .chooser :global(.ch-own input) {
+    flex: 1;
+    min-width: 0;
+    min-height: 48px;
+    padding: 0 1rem;
+    border: 1.5px solid var(--color-line);
+    border-radius: var(--radius-pill);
+    background: var(--color-white);
+  }
+  .chooser :global(.ch-search input:focus),
+  .chooser :global(.ch-own input:focus) {
+    outline: none;
+    border-color: var(--color-saffron);
+    box-shadow: 0 0 0 3px rgb(217 138 31 / 0.2);
+  }
+  .chooser :global(.ch-search .button) {
+    border-radius: var(--radius-pill);
+    min-height: 48px;
+  }
+  .chooser :global(.ch-sugg) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-top: var(--space-3);
+  }
+  .chooser :global(.ch-count) {
+    margin-top: var(--space-4);
+    font-size: var(--text-sm);
+    color: var(--color-ink-muted);
+  }
+  .chooser :global(.alts) {
+    display: grid;
+    gap: var(--space-3);
+    margin: var(--space-3) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .chooser :global(.alt) {
+    display: grid;
+    grid-template-columns: 8rem minmax(0, 1fr) auto;
+    align-items: start;
+    gap: var(--space-4);
+    padding: var(--space-3);
+    border: 1px solid var(--color-line);
+    border-radius: 14px;
+    background: var(--color-white);
+    animation: q-in 0.3s ease-out both;
+  }
+  .chooser :global(.alt__photo) {
+    width: 100%;
+    aspect-ratio: 1;
+    object-fit: cover;
+    border-radius: 10px;
+  }
+  .chooser :global(.alt__name) {
+    font-family: var(--font-display);
+    font-weight: 400;
+    font-size: var(--text-md);
+  }
+  .chooser :global(.alt__why) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin: var(--space-1) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .chooser :global(.alt__why li) {
+    padding: 0.1rem 0.5rem;
+    border-radius: var(--radius-pill);
+    background: #fff1dc;
+    color: var(--color-saffron-dark);
+    font-size: 0.72rem;
+    font-weight: 600;
+  }
+  .chooser :global(.alt__summary) {
+    display: -webkit-box;
+    margin-top: var(--space-2);
+    overflow: hidden;
+    font-size: var(--text-sm);
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+  }
+  .chooser :global(.alt__facts) {
+    font-size: var(--text-xs);
+  }
+  .chooser :global(.alt__body .mini) {
+    margin-top: var(--space-2);
+  }
+  .chooser :global(.alt__pick) {
+    align-self: center;
+  }
+  .chooser :global(.ch-own) {
+    margin-top: var(--space-5);
+    padding: var(--space-4);
+    border: 1.5px dashed var(--color-line);
+    border-radius: 14px;
+  }
+  .chooser :global(.ch-own__title) {
+    font-weight: 600;
+  }
+  .chooser :global(.ch-own__row) {
+    display: flex;
+    gap: var(--space-2);
+    margin: var(--space-2) 0;
+  }
+  @keyframes pop {
+    from {
+      opacity: 0;
+      transform: translateY(14px) scale(0.98);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  /* =============================================================
+     SMALLER SCREENS
+     ============================================================= */
+  @media (max-width: 860px) {
+    /* Question list turns into a row of numbers above the questions */
+    .qwrap {
+      grid-template-columns: 1fr;
+      gap: var(--space-5);
+    }
+    .qnav {
+      position: static;
+      padding-bottom: 0;
+    }
+    .qnav__list {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      margin-top: var(--space-4);
+      border-left: 0;
+      border-bottom: 1px solid var(--q-line);
+    }
+    .qnav__item {
+      display: block;
+      padding: 0.6rem 0;
+      text-align: center;
+    }
+    .qnav__item::before {
+      inset: auto 0 -1px;
+      width: auto;
+      height: 2px;
+      transform: scaleX(0);
+    }
+    .qnav__item[aria-current="step"]::before {
+      transform: scaleX(1);
+    }
+    .qnav__num {
+      font-size: 0.8rem;
+    }
+    .qnav__item[aria-current="step"] .qnav__num {
+      color: var(--q-text);
+    }
+    .qnav__text {
+      display: none;
+    }
+    /* Header first, the map under it */
+    .planhead {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .routemap {
+      min-height: 0;
+      padding: var(--space-3);
+      border-radius: 20px;
+    }
+    .routemap__svg {
+      position: static;
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+    .routemap__legend {
+      position: static;
+      margin-top: var(--space-3);
+      padding: 0;
+      background: none;
+      backdrop-filter: none;
+    }
+    .results__body {
+      padding-inline: 1.25rem;
+    }
+  }
+  @media (max-width: 560px) {
+    .choices--2 {
+      grid-template-columns: 1fr;
+    }
+    .qfoot :global(.qfoot__more) {
+      display: none;
+    }
+    .days {
+      gap: var(--space-3);
+    }
+    .days__big output {
+      font-size: 3rem;
+    }
+    .pillbtn {
+      padding: 0 1.1rem;
+    }
+    .pillbtn--primary {
+      min-width: 0;
+    }
+    .results :global(.phero) {
+      padding: var(--space-4);
+      border-radius: 20px;
+    }
+    .results :global(.phero__media) {
+      grid-template-columns: 1fr;
+      grid-template-rows: 1fr;
+    }
+    .results :global(.phero__media img:not(:first-child)) {
+      display: none;
+    }
+    .results :global(.phero__shade) {
+      background: linear-gradient(180deg, rgb(12 20 16 / 0.55) 0%, rgb(12 20 16 / 0.2) 30%, rgb(12 20 16 / 0.92) 70%);
+    }
+    .plan :global(.stop) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .plan :global(.stop__photo) {
+      aspect-ratio: 16 / 9;
+    }
+    .chooser__panel {
+      padding: var(--space-5) var(--space-4);
+    }
+    .chooser :global(.alt) {
+      grid-template-columns: 5rem minmax(0, 1fr);
+    }
+    .chooser :global(.alt__pick) {
+      grid-column: 1 / -1;
+      width: 100%;
+    }
+  }
+  @media print {
+    .qwrap,
+    .options,
+    [data-compare],
+    .results__head .button,
+    .plan :global(.stop__tools),
+    .plan :global(.change),
+    .results :global(.phero__bar),
+    .results :global(.phero__buttons),
+    .plan :global(.add),
+    .chooser {
+      display: none !important;
+    }
+    .results__body {
+      grid-template-columns: 1fr;
+    }
+    .planhead {
+      grid-template-columns: 1fr;
+    }
+    .routemap__svg,
+    .routemap__legend {
+      position: static;
+      width: 100%;
+    }
+  }
+</style>
+
+<style is:global>
+  /* Opening a plan: its photo and name grow from the card into the header,
+     everything else fades (see openPlan / closePlan in scripts/plan/index.ts) */
+  html[data-plan-vt] .phero__media {
+    view-transition-name: plan-media;
+  }
+  html[data-plan-vt] .phero__title {
+    view-transition-name: plan-title;
+  }
+  ::view-transition-group(plan-media),
+  ::view-transition-group(plan-title) {
+    animation-duration: 0.75s;
+    animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1);
+  }
+  ::view-transition-old(plan-media),
+  ::view-transition-new(plan-media) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    overflow: clip;
+  }
+  ::view-transition-old(plan-title),
+  ::view-transition-new(plan-title) {
+    width: auto;
+    height: 100%;
+  }
+  html[data-plan-vt="open"]::view-transition-old(root),
+  html[data-plan-vt="close"]::view-transition-old(root) {
+    animation: plan-vt-out 0.35s ease both;
+  }
+  html[data-plan-vt="open"]::view-transition-new(root),
+  html[data-plan-vt="close"]::view-transition-new(root) {
+    animation: plan-vt-in 0.45s 0.3s ease both;
+  }
+  @keyframes plan-vt-out {
+    to {
+      opacity: 0;
+      transform: scale(0.97);
+    }
+  }
+  @keyframes plan-vt-in {
+    from {
+      opacity: 0;
+      transform: translateY(18px);
+    }
+  }
+</style>
+
+<style is:global>
+  /* =============================================================
+     BOOK THIS TRIP (rendered by scripts/plan/book.ts)
+     ============================================================= */
+  .book {
+    margin-top: var(--space-7);
+    padding: var(--space-6);
+    border-radius: 28px;
+    background: var(--color-pond-deep);
+    color: var(--color-white);
+    box-shadow: 0 30px 60px -36px rgb(0 0 0 / 0.8);
+    scroll-margin-top: var(--space-4);
+  }
+  .book__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--space-4) var(--space-6);
+    margin-bottom: var(--space-5);
+  }
+  .book__kicker,
+  .booked__kicker {
+    font-size: var(--text-xs);
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--color-saffron);
+  }
+  .book__title {
+    font-family: var(--font-display);
+    font-weight: 400;
+    font-size: clamp(1.9rem, 3.4vw, 2.8rem);
+    line-height: 1.05;
+  }
+  .book__intro {
+    max-width: 34rem;
+    margin-top: var(--space-2);
+    color: rgb(251 248 242 / 0.85);
+  }
+  .book__steps {
+    display: flex;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .book__steps li {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0.4rem 0.9rem 0.4rem 0.45rem;
+    border-radius: var(--radius-pill);
+    background: rgb(255 255 255 / 0.08);
+    color: rgb(255 255 255 / 0.7);
+    font-size: var(--text-sm);
+    font-weight: 600;
+  }
+  .book__steps span {
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: rgb(255 255 255 / 0.14);
+    font-size: 0.8rem;
+  }
+  .book__steps li[aria-current="step"] {
+    background: var(--color-white);
+    color: var(--color-ink);
+  }
+  .book__steps li[aria-current="step"] span,
+  .book__steps li.is-done span {
+    background: var(--color-saffron);
+    color: var(--color-white);
+  }
+
+  /* Fields */
+  .bk-search {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: var(--space-3);
+    align-items: end;
+    padding: var(--space-4);
+    border-radius: 20px;
+    background: rgb(255 255 255 / 0.07);
+  }
+  .bk-search .bk-field--place {
+    grid-column: span 3;
+  }
+  .bk-search .bk-field {
+    grid-column: span 2;
+  }
+  .bk-search .bk-field--place {
+    grid-column: span 3;
+  }
+  .bk-search .bk-btn--big {
+    grid-column: span 12;
+  }
+  .bk-field {
+    position: relative;
+    display: grid;
+    gap: 6px;
+    min-width: 0;
+  }
+  .bk-field label {
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: rgb(255 255 255 / 0.75);
+  }
+  .bk-field input,
+  .bk-field select,
+  .bk-ages select {
+    width: 100%;
+    min-height: 48px;
+    padding: 0 0.85rem;
+    border: 1px solid transparent;
+    border-radius: 12px;
+    background: var(--color-white);
+    color: var(--color-ink);
+    font: inherit;
+  }
+  .bk-field input:focus-visible,
+  .bk-field select:focus-visible {
+    outline: none;
+    border-color: var(--color-saffron);
+    box-shadow: 0 0 0 3px rgb(217 138 31 / 0.4);
+  }
+  .bk-ages {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    font-size: var(--text-sm);
+  }
+  .bk-ages label {
+    display: grid;
+    gap: 4px;
+  }
+  .bk-ages select {
+    width: 6rem;
+  }
+  .bk-sugg {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    z-index: 5;
+    margin: 6px 0 0;
+    padding: 6px;
+    border-radius: 14px;
+    background: var(--color-white);
+    color: var(--color-ink);
+    list-style: none;
+    box-shadow: 0 20px 40px -18px rgb(0 0 0 / 0.6);
+  }
+  .bk-sugg li {
+    display: grid;
+    padding: 0.55rem 0.7rem;
+    border-radius: 10px;
+    cursor: pointer;
+  }
+  .bk-sugg li span {
+    font-size: var(--text-xs);
+    color: var(--color-ink-muted);
+  }
+  .bk-sugg li:hover,
+  .bk-sugg li[aria-selected="true"] {
+    background: #f3efe5;
+  }
+  .bk-sugg__none {
+    color: var(--color-ink-muted);
+    cursor: default !important;
+  }
+
+  /* Buttons */
+  .bk-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 1.2rem;
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: var(--color-saffron);
+    color: var(--color-white);
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+    transition: filter 0.2s ease;
+  }
+  .bk-btn:hover {
+    filter: brightness(1.08);
+  }
+  .bk-btn:disabled {
+    opacity: 0.65;
+    cursor: progress;
+  }
+  .bk-btn--big {
+    min-height: 54px;
+    font-size: var(--text-md);
+  }
+  .bk-link {
+    margin-top: var(--space-3);
+    padding: 0;
+    border: 0;
+    background: none;
+    color: rgb(255 255 255 / 0.85);
+    font: inherit;
+    font-weight: 600;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+  .bk-status {
+    margin-bottom: var(--space-4);
+    padding: var(--space-3) var(--space-4);
+    border-radius: 14px;
+    background: #fde7d6;
+    color: #8a3b12;
+    font-weight: 600;
+  }
+  .bk-small {
+    margin-top: var(--space-2);
+    font-size: var(--text-xs);
+    color: rgb(255 255 255 / 0.72);
+  }
+
+  /* Results */
+  .bk-results__bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    margin: var(--space-5) 0 var(--space-3);
+    scroll-margin-top: var(--space-4);
+  }
+  .bk-sort {
+    display: flex;
+    gap: 2px;
+    padding: 4px;
+    border-radius: var(--radius-pill);
+    background: rgb(255 255 255 / 0.1);
+  }
+  .bk-sort button {
+    min-height: 36px;
+    padding: 0 1rem;
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: none;
+    color: var(--color-white);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .bk-sort button[aria-pressed="true"] {
+    background: var(--color-white);
+    color: var(--color-ink);
+  }
+  .bk-offers {
+    display: grid;
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .bk-offer {
+    display: grid;
+    grid-template-columns: 11rem minmax(0, 1fr) 12rem;
+    align-items: center;
+    gap: var(--space-4) var(--space-5);
+    padding: var(--space-4) var(--space-5);
+    border-radius: 20px;
+    background: var(--color-sandstone);
+    color: var(--color-ink);
+    transition: transform 0.25s ease, box-shadow 0.25s ease;
+  }
+  .bk-offer:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 18px 36px -24px rgb(0 0 0 / 0.7);
+  }
+  .bk-offer.is-chosen {
+    box-shadow: 0 0 0 3px var(--color-saffron);
+  }
+  .bk-offer__air {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-weight: 700;
+  }
+  .bk-offer__air img,
+  .bk-logo {
+    flex: none;
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    object-fit: contain;
+  }
+  .bk-logo {
+    display: grid;
+    place-items: center;
+    background: var(--color-pond-deep);
+    color: var(--color-white);
+  }
+  .bk-offer__slices {
+    display: grid;
+    gap: var(--space-3);
+  }
+  .bk-slice__label {
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--color-ink-muted);
+  }
+  .bk-slice__row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-3);
+  }
+  .bk-time {
+    display: grid;
+    line-height: 1.1;
+  }
+  .bk-time strong {
+    font-size: var(--text-lg);
+  }
+  .bk-time sup {
+    margin-left: 2px;
+    font-size: 0.7rem;
+    color: var(--color-saffron-dark);
+  }
+  .bk-time span {
+    font-size: var(--text-xs);
+    font-weight: 600;
+    color: var(--color-ink-muted);
+  }
+  .bk-line {
+    display: grid;
+    justify-items: center;
+    gap: 3px;
+    font-size: 0.72rem;
+    color: var(--color-ink-muted);
+    text-align: center;
+  }
+  .bk-line i {
+    position: relative;
+    width: 100%;
+    height: 2px;
+    background: var(--color-line);
+  }
+  .bk-line i::after {
+    content: "✈";
+    position: absolute;
+    top: 50%;
+    right: -2px;
+    transform: translateY(-55%);
+    font-size: 0.8rem;
+    font-style: normal;
+    color: var(--color-pond-deep);
+  }
+  .bk-offer__buy {
+    display: grid;
+    justify-items: end;
+    gap: 2px;
+    text-align: right;
+  }
+  .bk-offer__buy .bk-small {
+    margin: 0 0 var(--space-2);
+    color: var(--color-ink-muted);
+  }
+  .bk-price {
+    font-size: var(--text-xl);
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  /* Travellers */
+  .bk-people {
+    display: grid;
+    gap: var(--space-4);
+    margin-top: var(--space-5);
+  }
+  .bk-person {
+    display: grid;
+    grid-template-columns: 7rem repeat(2, minmax(0, 1fr)) 10rem 10rem;
+    gap: var(--space-3);
+    margin: 0;
+    padding: var(--space-4);
+    border: 0;
+    border-radius: 20px;
+    background: rgb(255 255 255 / 0.07);
+  }
+  .bk-person--lead {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .bk-person:last-of-type {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .bk-person legend {
+    float: left;
+    grid-column: 1 / -1;
+    width: 100%;
+    margin-bottom: var(--space-1);
+    font-family: var(--font-display);
+    font-size: var(--text-md);
+  }
+  .bk-person legend span {
+    margin-left: var(--space-2);
+    font-family: var(--font-body);
+    font-size: var(--text-xs);
+    color: rgb(255 255 255 / 0.7);
+  }
+
+  /* Review */
+  .bk-review {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+    gap: var(--space-5);
+    margin-top: var(--space-5);
+  }
+  .bk-h {
+    margin-bottom: var(--space-2);
+    font-family: var(--font-display);
+    font-weight: 400;
+    font-size: var(--text-lg);
+  }
+  .bk-list {
+    display: grid;
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .bk-list span {
+    color: rgb(255 255 255 / 0.7);
+  }
+  .bk-total {
+    padding: var(--space-5);
+    border-radius: 20px;
+    background: var(--color-sandstone);
+    color: var(--color-ink);
+  }
+  .bk-total dl {
+    display: grid;
+    margin: 0 0 var(--space-3);
+  }
+  .bk-total dl > div {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-4);
+    padding: var(--space-3) 0;
+    border-bottom: 1px solid var(--color-line);
+  }
+  .bk-total dd {
+    display: grid;
+    justify-items: end;
+    margin: 0;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .bk-total dd small {
+    font-size: 0.72rem;
+    font-weight: 500;
+    color: var(--color-ink-muted);
+  }
+  .bk-total__est dd {
+    font-weight: 500;
+    color: var(--color-ink-muted);
+  }
+  .bk-total__due {
+    border-bottom: 0 !important;
+    font-size: var(--text-lg);
+  }
+  .bk-total .bk-small {
+    color: var(--color-ink-muted);
+  }
+  .bk-est {
+    padding: 0 0.35rem;
+    border-radius: 4px;
+    background: #efe9dc;
+    font-size: 0.7rem;
+    font-weight: 600;
+  }
+  .bk-btn--pay {
+    width: 100%;
+    margin-top: var(--space-4);
+  }
+
+  /* Confirmation dialog */
+  .booked {
+    width: min(40rem, 100% - 2rem);
+    padding: 0;
+    border: 0;
+    border-radius: 28px;
+    background: var(--color-pond-deep);
+    color: var(--color-white);
+  }
+  .booked:focus,
+  .booked:focus-visible {
+    outline: none;
+    box-shadow: none;
+  }
+  .booked::backdrop {
+    background: rgb(10 18 14 / 0.7);
+    backdrop-filter: blur(4px);
+  }
+  .booked__panel {
+    display: grid;
+    gap: var(--space-3);
+    padding: var(--space-6);
+  }
+  .booked h2 {
+    font-family: var(--font-display);
+    font-weight: 400;
+    font-size: var(--text-xl);
+  }
+  .booked__ref strong {
+    display: block;
+    margin-top: 4px;
+    font-size: 2.2rem;
+    letter-spacing: 0.12em;
+  }
+  .booked .bk-offer {
+    grid-template-columns: 1fr;
+  }
+  .booked .bk-offer__buy {
+    justify-items: start;
+    text-align: left;
+  }
+  .booked__test {
+    padding: var(--space-2) var(--space-3);
+    border-radius: 12px;
+    background: rgb(255 255 255 / 0.1);
+    font-size: var(--text-sm);
+  }
+  .booked {
+    max-height: calc(100dvh - 2rem);
+  }
+  .booked__lines {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .booked__lines li {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: var(--space-2) 0;
+    border-bottom: 1px solid rgb(255 255 255 / 0.14);
+  }
+  .booked__lines span {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+  }
+  .booked__lines small {
+    font-size: var(--text-xs);
+    color: rgb(255 255 255 / 0.7);
+  }
+  .booked__lines em {
+    flex: none;
+    align-self: start;
+    padding: 0.15rem 0.6rem;
+    border-radius: var(--radius-pill);
+    background: rgb(255 255 255 / 0.12);
+    font-size: 0.72rem;
+    font-style: normal;
+    font-weight: 700;
+  }
+  .booked__lines .is-booked em {
+    background: var(--color-jade);
+    color: var(--color-pond-deep);
+  }
+  .booked__lines .is-refunded em,
+  .booked__lines .is-unavailable em {
+    background: #fde7d6;
+    color: #8a3b12;
+  }
+
+  /* Flight ranking */
+  .bk-skip {
+    margin-top: var(--space-3);
+    font-size: var(--text-sm);
+    color: rgb(255 255 255 / 0.75);
+  }
+  .bk-skip .bk-link {
+    margin: 0 0 0 4px;
+  }
+  .bk-picks {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-2);
+    margin-top: var(--space-5);
+    scroll-margin-top: var(--space-4);
+  }
+  .bk-pick {
+    display: grid;
+    gap: 2px;
+    padding: var(--space-3) var(--space-4);
+    border: 1px solid rgb(255 255 255 / 0.18);
+    border-radius: 16px;
+    background: rgb(255 255 255 / 0.06);
+    color: var(--color-white);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: background 0.2s ease, border-color 0.2s ease;
+  }
+  .bk-pick:hover {
+    background: rgb(255 255 255 / 0.12);
+  }
+  .bk-pick span {
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: rgb(255 255 255 / 0.75);
+  }
+  .bk-pick strong {
+    font-size: var(--text-lg);
+  }
+  .bk-pick small {
+    font-size: var(--text-xs);
+    color: rgb(255 255 255 / 0.7);
+  }
+  .bk-pick.is-on {
+    border-color: var(--color-saffron);
+    background: var(--color-sandstone);
+    color: var(--color-ink);
+  }
+  .bk-pick.is-on span,
+  .bk-pick.is-on small {
+    color: var(--color-ink-muted);
+  }
+  .bk-offers .bk-offer {
+    position: relative;
+  }
+  .bk-rank {
+    position: absolute;
+    top: -10px;
+    left: -10px;
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    border: 3px solid var(--color-pond-deep);
+    border-radius: 50%;
+    background: var(--color-white);
+    color: var(--color-ink);
+    font-size: 0.8rem;
+    font-weight: 700;
+  }
+  .bk-offer.is-top .bk-rank {
+    background: var(--color-saffron);
+    color: var(--color-white);
+  }
+  .bk-offer__air {
+    flex-wrap: wrap;
+  }
+  .bk-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    width: 100%;
+  }
+  .bk-tag {
+    padding: 0.1rem 0.5rem;
+    border-radius: var(--radius-pill);
+    background: #efe9dc;
+    color: var(--color-ink);
+    font-size: 0.68rem;
+    font-weight: 700;
+  }
+  .bk-tag--best-value {
+    background: var(--color-saffron);
+    color: var(--color-white);
+  }
+  .bk-tag--cheapest {
+    background: var(--color-jade);
+    color: var(--color-pond-deep);
+  }
+
+  /* Hotels, tables & tickets */
+  .bk-field--date {
+    max-width: 16rem;
+  }
+  .bk-group {
+    margin-top: var(--space-5);
+  }
+  .bk-group .bk-small {
+    margin: 0 0 var(--space-3);
+  }
+  .bk-items {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .bk-item {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto 8rem;
+    align-items: center;
+    gap: var(--space-3) var(--space-4);
+    padding: var(--space-3) var(--space-4);
+    border-radius: 16px;
+    background: var(--color-sandstone);
+    color: var(--color-ink);
+    transition: opacity 0.2s ease;
+  }
+  .bk-item.is-off {
+    opacity: 0.55;
+  }
+  .bk-item__main {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-3);
+    min-width: 0;
+    cursor: pointer;
+  }
+  .bk-item__main > span {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+  }
+  .bk-item__main small {
+    font-size: var(--text-xs);
+    color: var(--color-ink-muted);
+  }
+  .bk-check {
+    flex: none;
+    width: 22px;
+    height: 22px;
+    margin-top: 2px;
+    accent-color: var(--color-saffron);
+    cursor: pointer;
+  }
+  .bk-item__opt {
+    grid-column: 2;
+    max-width: 16rem;
+    min-height: 40px;
+    padding: 0 0.6rem;
+    border: 1px solid var(--color-line);
+    border-radius: 10px;
+    background: var(--color-white);
+    color: var(--color-ink);
+    font: inherit;
+    font-size: var(--text-sm);
+  }
+  .bk-item__price {
+    grid-column: 3;
+    display: grid;
+    justify-items: end;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .bk-item__price small {
+    font-size: 0.7rem;
+    font-weight: 500;
+    color: var(--color-ink-muted);
+  }
+  .bk-item__price .bk-est {
+    margin-top: 2px;
+  }
+  .bk-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    margin-top: var(--space-5);
+  }
+  .bk-actions .bk-link {
+    margin: 0;
+  }
+  .bk-field--wide {
+    grid-column: 1 / -1;
+  }
+  .bk-field label span {
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  .bk-field textarea {
+    width: 100%;
+    padding: 0.7rem 0.85rem;
+    border: 1px solid transparent;
+    border-radius: 12px;
+    background: var(--color-white);
+    color: var(--color-ink);
+    font: inherit;
+    resize: vertical;
+  }
+  .bk-total dt {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+  }
+  .bk-total dt .bk-est {
+    justify-self: start;
+  }
+  .bk-total dt small {
+    font-size: var(--text-xs);
+    font-weight: 400;
+    color: var(--color-ink-muted);
+  }
+  .bk-review .bk-link {
+    display: block;
+  }
+
+  @media (max-width: 1000px) {
+    .bk-search .bk-field,
+    .bk-search .bk-field--place {
+      grid-column: span 6;
+    }
+    .bk-offer {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .bk-offer__buy {
+      justify-items: start;
+      text-align: left;
+    }
+    .bk-person,
+    .bk-person:last-of-type,
+    .bk-review {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .bk-item {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+    .bk-item__opt {
+      grid-column: 1;
+      grid-row: 2;
+      margin-left: calc(22px + var(--space-3));
+    }
+    .bk-item__price {
+      grid-column: 2;
+      grid-row: 1;
+    }
+  }
+  @media (max-width: 560px) {
+    .book {
+      padding: var(--space-5) var(--space-4);
+      border-radius: 20px;
+    }
+    .bk-search .bk-field,
+    .bk-search .bk-field--place {
+      grid-column: span 12;
+    }
+    .bk-picks {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .bk-item__opt {
+      max-width: none;
+      margin-left: 0;
+      grid-column: 1 / -1;
+    }
+  }
+  @media print {
+    .book {
+      display: none !important;
+    }
+  }
+</style>
+
+<style is:global>
+  /* Opening hours from Google Maps (scripts/plan/gplaces.ts) */
+  .ghours {
+    display: grid;
+    gap: 1px;
+    margin: 4px 0 6px !important;
+    padding: 0 !important;
+    list-style: none;
+    font-size: var(--text-xs);
+  }
+  .ghours li {
+    display: grid;
+    grid-template-columns: 2.4rem minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+  /* the hours need room: two columns wide in the details row */
+  .facts--row > div:has(.ghours) {
+    grid-column: span 2;
+  }
+  .ghours li span:first-child {
+    color: var(--color-ink-muted);
+  }
+  .ghours li.is-today {
+    font-weight: 700;
+  }
+  .ghours li.is-today span:first-child {
+    color: var(--color-ink);
+  }
+  .gnow {
+    display: inline-block;
+    padding: 0.05rem 0.5rem;
+    border-radius: var(--radius-pill);
+    font-size: 0.72rem;
+    font-weight: 700;
+  }
+  .gnow--open {
+    background: #dff0e6;
+    color: #1f5b3d;
+  }
+  .gnow--closed {
+    background: #fde7d6;
+    color: #8a3b12;
+  }
+  .gsrc {
+    display: block;
+    font-size: 0.7rem;
+    color: var(--color-ink-muted);
+  }
+</style>

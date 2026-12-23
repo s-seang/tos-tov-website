@@ -24,6 +24,7 @@ import CountryTooltip from "./CountryTooltip.astro";
 import { countries } from "@/data/countries";
 import { getCountryShapes, getDetailLayer, projectPoint } from "@/lib/worldMap";
 import { detailMaps } from "@/data/detail/cambodia";
+import { tripCountriesById } from "@/data/trips";
 
 const shapes = new Map(getCountryShapes().map((s) => [s.id, s]));
 // Province / town / sea names for countries with a detail map (e.g. Cambodia)
@@ -56,6 +57,8 @@ const countryData = Object.fromEntries(
         box: zoomBox(c.id, places.map((p) => p.xy)),
         places,
         labels: detailLabels.get(c.id),
+        // Trip planner page, if this country has one (trips.ts)
+        plan: tripCountriesById.has(c.id) ? `/plan/${tripCountriesById.get(c.id)!.slug}` : undefined,
       },
     ];
   }),
@@ -72,6 +75,10 @@ const countryData = Object.fromEntries(
         </button>
         <h2 class="zoom-head__name" tabindex="-1" data-zoom-name>Country</h2>
         <p class="zoom-head__tagline" data-zoom-tagline></p>
+        <!-- Trip planner for this country (href set by zoom.ts; hidden without one) -->
+        <a class="zoom-head__plan button button--primary" href="/plan/cambodia" data-zoom-plan hidden>
+          Plan your trip <span aria-hidden="true">→</span>
+        </a>
       </div>
 
       <!-- ---------- The map box (zooms in place) ---------- -->
@@ -194,6 +201,17 @@ const countryData = Object.fromEntries(
     margin-top: var(--space-1);
     font-size: var(--text-sm);
     color: rgb(251 248 242 / 0.85);
+  }
+  .zoom-head__plan {
+    margin-top: var(--space-3);
+    text-shadow: none;
+    box-shadow: 0 6px 18px -8px rgb(0 0 0 / 0.6);
+  }
+  .zoom-head__plan span {
+    transition: transform 0.15s ease;
+  }
+  .zoom-head__plan:hover span {
+    transform: translateX(3px);
   }
 
   /* =============================================================

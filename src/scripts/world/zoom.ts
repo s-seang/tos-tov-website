@@ -20,6 +20,7 @@ const mapLabels = document.querySelector<HTMLElement>("[data-map-labels]");
 const head = document.querySelector<HTMLElement>("[data-zoom-head]");
 const nameEl = document.querySelector<HTMLElement>("[data-zoom-name]");
 const taglineEl = document.querySelector<HTMLElement>("[data-zoom-tagline]");
+const planLink = document.querySelector<HTMLAnchorElement>("[data-zoom-plan]");
 const strip = document.querySelector<HTMLElement>("[data-place-strip]");
 const stripList = document.querySelector<HTMLElement>("[data-strip-list]");
 const stripEmpty = document.querySelector<HTMLElement>("[data-strip-empty]");
@@ -78,10 +79,12 @@ function viewFor(id: string): View {
   // tiny countries don't zoom in further than a 30-unit-wide view.
   const scale = Math.max((w * 1.15) / freeW, (h * 1.15) / freeH, 30 / W);
 
-  // Country centre goes to the centre of the free area
+  // Country centre goes to the centre of the free area, nudged up a little
+  // so the map sits clear of the photo strip (only when the strip covers the map)
+  const lift = bottom > 16 ? 40 : 0;
   const cx = x + w / 2;
   const cy = y + h / 2;
-  return { x: cx - (W / 2) * scale, y: cy - (top + freeH / 2) * scale, w: W * scale, h: H * scale };
+  return { x: cx - (W / 2) * scale, y: cy - (top + freeH / 2 - lift) * scale, w: W * scale, h: H * scale };
 }
 
 /* ---------- Smooth zoom between two views ----------
@@ -410,6 +413,14 @@ export function zoomIn(id: string, fallbackName: string): void {
     taglineEl.textContent = country
       ? `${country.tagline} · ${places.length} places`
       : "No travel guide here yet";
+  }
+  // "Plan your trip" → the planner page for this country (passes the country in the address)
+  if (planLink) {
+    planLink.hidden = !country?.plan;
+    if (country?.plan) {
+      planLink.href = country.plan;
+      planLink.setAttribute("aria-label", `Plan your trip to ${name}`);
+    }
   }
   fillStrip(name, Boolean(country));
   if (head) head.hidden = false;

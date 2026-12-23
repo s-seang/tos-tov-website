@@ -1,0 +1,56 @@
+---
+/* =============================================================
+   TRIP PLANNER PAGE (/plan/<country>, e.g. /plan/cambodia)
+   Opened from "Plan your trip" on the world map when a country
+   is clicked. One page per country in src/data/trips.ts.
+   ============================================================= */
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import PageHero from "@/components/PageHero.astro";
+import TripPlanner from "@/components/plan/TripPlanner.astro";
+import VideoDialog from "@/components/VideoDialog.astro";
+import Footer from "@/components/Footer.astro";
+import { tripCountries } from "@/data/trips";
+import { countriesById } from "@/data/countries";
+import { buildTripPool, type TripPool } from "@/lib/trip";
+
+export function getStaticPaths() {
+  return tripCountries.map((trip) => ({ params: { country: trip.slug }, props: { pool: buildTripPool(trip) } }));
+}
+
+interface Props {
+  pool: TripPool;
+}
+
+const { pool } = Astro.props;
+const country = countriesById.get(pool.countryId)!;
+---
+
+<BaseLayout
+  title={`Plan your trip to ${pool.name} · Tos Tov`}
+  description={`Answer 7 quick questions and get day-by-day itinerary options for ${pool.name}, with a route map and a daily budget.`}
+>
+  <main>
+    <PageHero title={`Plan your trip to ${pool.name}`} subtitle="Seven quick questions, then a few itineraries to compare." image={country.backdrop} low>
+      <a class="back" href={`/?country=${pool.countryId}`}>← Back to the map</a>
+    </PageHero>
+    <TripPlanner pool={pool} countryImage={country.image} />
+  </main>
+  <Footer />
+  <VideoDialog />
+</BaseLayout>
+
+<script>
+  import "@/scripts/plan/index";
+  import "@/scripts/video";
+</script>
+
+<style>
+  .back {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--tap);
+    margin-top: var(--space-3);
+    color: var(--color-white);
+    font-weight: 600;
+  }
+</style>

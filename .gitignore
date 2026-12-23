@@ -2,3 +2,14 @@ node_modules
 dist
 .astro
 .DS_Store
+
+# browser test screenshots
+.playwright-mcp/
+
+# secret keys
+.env
+.env.*
+!.env.example
+
+# paid trip orders (customer details): never commit
+orders/

@@ -1,0 +1,160 @@
+---
+/* =============================================================
+   THE TEAM'S ORDER LIST (/admin/orders)
+   Every paid order, with what still needs booking. Mark each
+   hotel, table or ticket as booked (with its confirmation number)
+   or unavailable. Locked with ADMIN_PASSWORD (user name: admin).
+   Never linked from the site.
+   ============================================================= */
+import { getSecret } from "astro:env/server";
+import { timingSafeEqual } from "node:crypto";
+import { getOrder, listOrders, saveOrder, type ItemStatus, type Order } from "@/lib/server/orders";
+
+export const prerender = false;
+
+const pass = getSecret("ADMIN_PASSWORD");
+const given = (() => {
+  const h = Astro.request.headers.get("authorization") ?? "";
+  if (!h.startsWith("Basic ")) return "";
+  const [user, ...rest] = Buffer.from(h.slice(6), "base64").toString("utf8").split(":");
+  return user === "admin" ? rest.join(":") : "";
+})();
+const same = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
+if (!pass) return new Response("The order list is locked: add ADMIN_PASSWORD to the server's .env file.", { status: 503 });
+if (!given || !same(given, pass)) return new Response("Sign in to see orders.", { status: 401, headers: { "WWW-Authenticate": 'Basic realm="Tos Tov orders"' } });
+
+let message = "";
+if (Astro.request.method === "POST") {
+  // Only forms from this page
+  const origin = Astro.request.headers.get("origin");
+  if (origin && origin !== Astro.url.origin) return new Response("Forbidden", { status: 403 });
+  const f = await Astro.request.formData();
+  const o = await getOrder(String(f.get("order") ?? ""));
+  const line = o?.lines.find((l) => l.id === f.get("line"));
+  const status = String(f.get("status") ?? "") as ItemStatus;
+  if (o && line && ["to_book", "booked", "unavailable", "refunded"].includes(status)) {
+    line.status = status;
+    line.ref = String(f.get("ref") ?? "").trim().slice(0, 80) || undefined;
+    line.note = String(f.get("note") ?? "").trim().slice(0, 300) || line.note;
+    if (o.status !== "awaiting_payment") o.status = o.lines.every((l) => l.status !== "to_book") ? "done" : "paid";
+    await saveOrder(o);
+    message = `Saved ${o.id}: ${line.name}.`;
+  }
+}
+
+const showAll = Astro.url.searchParams.has("all");
+const orders = (await listOrders()).filter((o) => showAll || o.status !== "awaiting_payment");
+const money = (o: Order, amount: number) => {
+  const digits = new Intl.NumberFormat("en", { style: "currency", currency: o.currency }).resolvedOptions().maximumFractionDigits ?? 2;
+  return new Intl.NumberFormat("en-US", { style: "currency", currency: o.currency }).format(amount / 10 ** digits);
+};
+const when = (iso?: string) => (iso ? new Date(iso).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" }) : "");
+const LABEL: Record<string, string> = { to_book: "To book", booked: "Booked", unavailable: "Unavailable", refunded: "Refunded", paid: "Paid: to book", done: "All booked", awaiting_payment: "Not paid", cancelled: "Cancelled" };
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Orders · Tos Tov</title>
+  </head>
+  <body>
+    <header>
+      <h1>Orders</h1>
+      <p>{orders.filter((o) => o.status === "paid").length} to book · <a href={showAll ? "/admin/orders" : "/admin/orders?all"}>{showAll ? "Hide unpaid" : "Show unpaid checkouts too"}</a></p>
+      {message && <p class="msg" role="status">{message}</p>}
+    </header>
+    {orders.length === 0 && <p class="empty">No orders yet.</p>}
+    {
+      orders.map((o) => (
+        <article class:list={["order", `order--${o.status}`]}>
+          <div class="order__head">
+            <h2>
+              {o.id} <span class="pill">{LABEL[o.status]}</span> {o.test && <span class="pill pill--test">Test</span>}
+            </h2>
+            <p>
+              <strong>{money(o, o.total)}</strong> · {o.country} · {o.plan} · paid {when(o.paidAt) || "—"}
+            </p>
+            <p>
+              {o.lead.name} · <a href={`mailto:${o.lead.email}`}>{o.lead.email}</a> · <a href={`tel:${o.lead.phone}`}>{o.lead.phone}</a>
+            </p>
+            {o.rate && <p class="small">Trip items converted at {o.rate}</p>}
+            {o.notes && <p class="notes">“{o.notes}”</p>}
+            {o.flight && (
+              <details>
+                <summary>Passengers ({o.flight.travellers.length})</summary>
+                <ul>
+                  {o.flight.travellers.map((t) => (
+                    <li>
+                      {t.title}. {t.given_name} {t.family_name} · born {t.born_on} · {t.gender}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
+          </div>
+          <ul class="lines">
+            {o.lines.map((l) => (
+              <li class:list={["line", `line--${l.status}`]}>
+                <div>
+                  <p class="line__name">
+                    {l.name} <span class="pill">{LABEL[l.status]}</span>
+                  </p>
+                  <p class="small">{l.detail}</p>
+                  <p class="small">
+                    {money(o, l.amount)}
+                    {l.estimate && " (estimate charged: refund the difference if the real price is lower; ask the traveller before paying more)"}
+                  </p>
+                  {l.ref && <p class="small">Confirmation: {l.ref}</p>}
+                  {l.note && <p class="small">{l.note}</p>}
+                </div>
+                {l.kind !== "fee" && (
+                  <form method="post">
+                    <input type="hidden" name="order" value={o.id} />
+                    <input type="hidden" name="line" value={l.id} />
+                    <select name="status" aria-label="Status">
+                      {(["to_book", "booked", "unavailable", "refunded"] as const).map((s) => (
+                        <option value={s} selected={l.status === s}>
+                          {LABEL[s]}
+                        </option>
+                      ))}
+                    </select>
+                    <input name="ref" placeholder="Confirmation number" value={l.ref ?? ""} aria-label="Confirmation number" />
+                    <input name="note" placeholder="Note for the traveller" aria-label="Note" />
+                    <button>Save</button>
+                  </form>
+                )}
+              </li>
+            ))}
+          </ul>
+        </article>
+      ))
+    }
+    <style is:global>
+      body { margin: 0; padding: 2rem clamp(1rem, 4vw, 3rem); background: #fbf8f2; color: #1d2521; font: 15px/1.5 system-ui, sans-serif; }
+      header { max-width: 68rem; margin: 0 auto 1.5rem; }
+      h1 { margin: 0; font-size: 2rem; color: #2c4438; }
+      a { color: #b06d12; }
+      .msg { padding: 0.6rem 0.9rem; border-radius: 10px; background: #e3efe7; }
+      .order { max-width: 68rem; margin: 0 auto 1.25rem; padding: 1.25rem; border: 1px solid #ddd6c8; border-radius: 14px; background: #fff; }
+      .order--awaiting_payment { opacity: 0.6; }
+      .order h2 { margin: 0 0 0.25rem; font-size: 1.15rem; }
+      .order__head p { margin: 0.15rem 0; }
+      .notes { font-style: italic; }
+      .small { margin: 0.1rem 0; font-size: 0.85rem; color: #56605a; }
+      .pill { display: inline-block; margin-left: 0.3rem; padding: 0.05rem 0.55rem; border-radius: 999px; background: #2c4438; color: #fff; font-size: 0.72rem; font-weight: 600; vertical-align: middle; }
+      .pill--test { background: #d98a1f; }
+      .lines { margin: 1rem 0 0; padding: 0; list-style: none; }
+      .line { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1rem; align-items: center; padding: 0.75rem 0; border-top: 1px solid #ddd6c8; }
+      .line--to_book .line__name .pill { background: #d98a1f; }
+      .line--unavailable .line__name .pill, .line--refunded .line__name .pill { background: #8a3b2a; }
+      .line__name { margin: 0; font-weight: 600; }
+      form { display: flex; flex-wrap: wrap; gap: 0.4rem; justify-content: flex-end; }
+      input, select, button { min-height: 36px; padding: 0 0.6rem; border: 1px solid #ddd6c8; border-radius: 10px; font: inherit; }
+      button { border-color: #2c4438; background: #2c4438; color: #fff; cursor: pointer; }
+      @media (max-width: 760px) { .line { grid-template-columns: 1fr; } form { justify-content: flex-start; } }
+    </style>
+  </body>
+</html>

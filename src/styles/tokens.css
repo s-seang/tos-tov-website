@@ -6,9 +6,9 @@
 
 :root {
   /* ---------- Colors ---------- */
-  --color-pond: #56796a;        /* lotus-pond green — main page background */
+  --color-pond: #56796a;        /* grey-green — main page background */
   --color-pond-deep: #2c4438;   /* jungle green — CTA panel, footer text */
-  --color-pond-soft: #7f9d8f;   /* lighter green — panel behind social links */
+  --color-pond-soft: #7f9d8f;   /* light grey-green — panel behind social links */
   --color-sandstone: #fbf8f2;   /* card + footer background */
   --color-ink: #1d2521;         /* main text on light backgrounds */
   --color-ink-muted: #56605a;   /* secondary text */
