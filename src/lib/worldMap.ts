@@ -272,12 +272,3 @@ export function getDetailLayer(detail: DetailMap): DetailLayer {
     labels,
   };
 }
-
-/** Position for ocean names on the world map. */
-export const OCEAN_LABELS: { text: string; xy: [number, number] }[] = [
-  { text: "Pacific Ocean", at: [-140, 8] as [number, number] },
-  { text: "Pacific Ocean", at: [165, 18] as [number, number] },
-  { text: "Atlantic Ocean", at: [-38, 22] as [number, number] },
-  { text: "Indian Ocean", at: [80, -22] as [number, number] },
-  { text: "Arctic Ocean", at: [40, 82] as [number, number] },
-].map((o) => ({ text: o.text, xy: projectPoint(o.at) }));

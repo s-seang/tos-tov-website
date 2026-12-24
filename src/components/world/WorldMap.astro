@@ -5,21 +5,80 @@
      (neighbours never share a colour, see lib/worldMap.ts).
    - Every country is a <path> with data-id + data-name, and
      data-box (the area the map zooms to on click).
-   - Country + ocean names on the world view (hidden when zoomed).
+   - Country names on the world view (hidden when zoomed): guide
+     countries bold, other big countries faint, tiny ones none.
    - Detail layers (src/data/detail/): high-detail borders,
      provinces, rivers and lakes for one country, shown only while
      zoomed in on it. Their labels are drawn by scripts/world/zoom.ts.
    - Countries with a guide get a saffron dot (marker).
    Hover/click behaviour lives in src/scripts/world/.
    ============================================================= */
-import { getCountryShapes, getDetailLayer, projectPoint, shortName, OCEAN_LABELS, MAP_WIDTH, MAP_HEIGHT } from "@/lib/worldMap";
+import { getCountryShapes, getDetailLayer, projectPoint, shortName, MAP_WIDTH, MAP_HEIGHT } from "@/lib/worldMap";
 import { countries, countriesById } from "@/data/countries";
 import { detailMaps } from "@/data/detail/cambodia";
+
+/* Smallest name drawn for a country without a guide (map units, 3–7) */
+const MIN_LABEL = 5;
+/* Guide countries are never smaller than this, so they always read */
+const GUIDE_LABEL = 5.5;
 
 const shapes = getCountryShapes();
 const details = detailMaps.map(getDetailLayer);
 // Countries drawn again in a detail layer: their world shape hides while it shows
 const detailOf = new Map(details.flatMap((d) => d.countries.map((c) => [c.id, d.countryId] as const)));
+
+/* ---------- Country names that don't collide ----------
+   Names are placed one by one: Cambodia first, then the other guide
+   countries (biggest first), then the rest (biggest first). A name is
+   left out if it would overlap a guide dot or a name already placed;
+   its country still has its dot and hover card. This keeps crowded
+   areas (Thailand, Laos, Vietnam, Cambodia) readable. */
+const HOME_ID = "116"; // Cambodia
+const DOT_RADIUS = 6; // the dot plus a little room, in map units
+const dots = countries.map((c) => ({ id: c.id, xy: projectPoint(c.marker) }));
+type Box = { x1: number; y1: number; x2: number; y2: number };
+const boxOf = (text: string, x: number, y: number, size: number): Box => {
+  const w = text.length * size * 0.58; // average letter width for this font
+  return { x1: x - w / 2, y1: y - size * 0.6, x2: x + w / 2, y2: y + size * 0.6 };
+};
+const overlaps = (a: Box, b: Box) => a.x1 < b.x2 && a.x2 > b.x1 && a.y1 < b.y2 && a.y2 > b.y1;
+/* Another country's dot (a name may sit by its own dot) */
+const hitsDot = (b: Box, ownId: string) =>
+  dots.some(
+    ({ id, xy: [dx, dy] }) =>
+      id !== ownId && dx + DOT_RADIUS > b.x1 && dx - DOT_RADIUS < b.x2 && dy + DOT_RADIUS > b.y1 && dy - DOT_RADIUS < b.y2,
+  );
+
+/* Guide countries: the name sits just below the country's dot (pin + name),
+   so it never hides under the dot. Cambodia gets one even though its shape
+   is too small for a name of its own on the world map. */
+const labelSize = new Map(shapes.filter((s) => s.label).map((s) => [s.id, s.label![2]] as const));
+const guideNames = countries.map((c) => {
+  const [mx, my] = projectPoint(c.marker);
+  const size = Math.max(labelSize.get(c.id) ?? 0, GUIDE_LABEL);
+  const text = shortName(c.name);
+  const y = my + DOT_RADIUS + size * 0.55;
+  return { id: c.id, guide: true, size, text, x: mx, y, box: boxOf(text, mx, y, size) };
+});
+/* Other countries: the name at the middle of the country, if big enough */
+const otherNames = shapes
+  .filter((s) => s.label && !countriesById.has(s.id) && s.label[2] >= MIN_LABEL)
+  .map((s) => {
+    const size = s.label![2];
+    const text = shortName(s.name);
+    const [x, y] = s.label!;
+    return { id: s.id, guide: false, size, text, x, y, box: boxOf(text, x, y, size) };
+  });
+
+const candidates = [...guideNames, ...otherNames]
+  .sort((a, b) => Number(b.id === HOME_ID) - Number(a.id === HOME_ID) || Number(b.guide) - Number(a.guide) || b.size - a.size);
+
+const placed: typeof candidates = [];
+for (const c of candidates) {
+  // Cambodia always shows; every other name only where it fits
+  if (c.id !== HOME_ID && (hitsDot(c.box, c.id) || placed.some((p) => overlaps(c.box, p.box)))) continue;
+  placed.push(c);
+}
 ---
 
 <svg
@@ -81,19 +140,18 @@ const detailOf = new Map(details.flatMap((d) => d.countries.map((c) => [c.id, d.
 
   <!-- ---------- Names on the world view ---------- -->
   <g class="map__labels" aria-hidden="true">
-    {OCEAN_LABELS.map((o) => (
-      <text class="label--ocean" x={o.xy[0]} y={o.xy[1]}>
-        {o.text}
-      </text>
-    ))}
     {
-      shapes
-        .filter((s) => s.label)
-        .map((s) => (
-          <text class="label--country" x={s.label![0]} y={s.label![1]} style={`font-size:${s.label![2]}px`}>
-            {shortName(countriesById.get(s.id)?.name ?? s.name)}
-          </text>
-        ))
+      /* Only names that fit (see "Country names that don't collide" above) */
+      placed.map((c) => (
+        <text
+          class:list={["label--country", { "label--guide": c.guide }]}
+          x={c.x}
+          y={c.y}
+          style={`font-size:${c.size}px`}
+        >
+          {c.text}
+        </text>
+      ))
     }
   </g>
 
@@ -150,9 +208,10 @@ const detailOf = new Map(details.flatMap((d) => d.countries.map((c) => [c.id, d.
   /* No colours: every country is the same light, see-through tint.
      (The colour classes c0–c5 stay in the HTML; restyle them here
      to bring the atlas colours back.) */
+  /* Countries without a guide: quiet, so the ones we cover stand out */
   .country {
-    fill: rgb(251 248 242 / 0.36) !important;
-    stroke: rgb(255 255 255 / 0.55);
+    fill: rgb(251 248 242 / 0.24) !important;
+    stroke: rgb(255 255 255 / 0.45);
     stroke-width: 0.7;
     stroke-linejoin: round;
     vector-effect: non-scaling-stroke; /* borders stay thin when zoomed in */
@@ -171,11 +230,18 @@ const detailOf = new Map(details.flatMap((d) => d.countries.map((c) => [c.id, d.
   .country--guide {
     cursor: pointer;
   }
-  /* Guide countries a little brighter; hover / selected brighter still */
+  /* Countries we have a guide for: lit up in the site's brass accent
+     (--color-brass-light, #d6b783), with a brass outline, so it is clear
+     at a glance which countries Tos Tov covers. Hover: brighter still. */
   .country--guide {
-    fill: rgb(251 248 242 / 0.5) !important;
+    fill: rgb(214 183 131 / 0.55) !important;
+    stroke: rgb(214 183 131 / 0.95);
+    stroke-width: 1;
   }
-  .country--guide:hover,
+  .country--guide:hover {
+    fill: rgb(214 183 131 / 0.78) !important;
+  }
+  /* The open country (zoomed in) */
   .country.is-selected {
     fill: rgb(251 248 242 / 0.68) !important;
   }
@@ -191,23 +257,21 @@ const detailOf = new Map(details.flatMap((d) => d.countries.map((c) => [c.id, d.
     dominant-baseline: middle;
     transition: opacity 0.3s ease;
   }
+  /* Other countries: quiet, just for orientation */
   .label--country {
-    fill: var(--color-white);
-    font-weight: 700;
+    fill: rgb(255 255 255 / 0.62);
+    font-weight: 600;
     letter-spacing: 0.02em;
     paint-order: stroke; /* dark halo behind the letters, readable over the photo */
-    stroke: rgb(15 30 35 / 0.6);
-    stroke-width: 0.9px;
-  }
-  .label--ocean {
-    fill: rgb(255 255 255 / 0.85);
-    paint-order: stroke;
     stroke: rgb(15 30 35 / 0.45);
     stroke-width: 0.8px;
-    font-size: 7px;
-    font-style: italic;
-    letter-spacing: 0.25em;
-    text-transform: uppercase;
+  }
+  /* Guide countries (with a dot): bright and bold, where the eye should go */
+  .label--guide {
+    fill: var(--color-white);
+    font-weight: 800;
+    stroke: rgb(15 30 35 / 0.7);
+    stroke-width: 1px;
   }
   /* Too small to read on narrow screens */
   @media (max-width: 700px) {
@@ -280,6 +344,26 @@ const detailOf = new Map(details.flatMap((d) => d.countries.map((c) => [c.id, d.
   }
   .detail__rivers path.river--big {
     stroke-width: 2.6;
+  }
+
+  /* ---------- While the camera moves (class set by scripts/world/zoom.ts) ----------
+     No hover effects under a passing mouse: nothing flickers mid-zoom */
+  .map.is-moving {
+    pointer-events: none;
+  }
+  .map.is-moving .country {
+    transition: none;
+  }
+  /* Provinces, rivers and lakes: hundreds of lines to redraw every frame.
+     Hidden while the camera moves, they fade in once it lands. */
+  .detail__provinces,
+  .detail__rivers,
+  .detail__lakes {
+    transition: opacity 0.35s ease;
+  }
+  .map.is-moving :is(.detail__provinces, .detail__rivers, .detail__lakes) {
+    opacity: 0;
+    transition: none;
   }
 
   /* ---------- Zoomed in on a country (class set by scripts/world/zoom.ts) ---------- */

@@ -9,6 +9,13 @@
    4. Pay: the server prices the order (/api/quote), Stripe Checkout
       (/api/checkout); back here, /api/confirm books the flight and
       hands the rest to the team (/admin/orders).
+
+   Two modes, one saved state (sessionStorage, per country):
+   - "plan" (the planner page): the optional Flights block under the
+     day-by-day plan, with the flight search in a pop-up. It also saves
+     the chosen plan so the reservation page can rebuild it.
+   - "reserve" (/plan/<country>/reserve): hotels, tables & tickets,
+     travellers, then pay. Flights were chosen (or skipped) on the plan.
    ============================================================= */
 import type { TripPool } from "@/lib/trip";
 import { buildOption, type Answers, type Option } from "./model";
@@ -107,6 +114,13 @@ export interface BookContext {
   option: Option;
 }
 
+/** What the reservation page needs to rebuild the chosen plan (saved by the planner). */
+export interface SavedPlan {
+  answers: Answers;
+  plan: { key: string; title: string; blurb: string; stopIds: string[]; custom: Option["custom"]; eatSwap: Option["eatSwap"]; staySwap: Option["staySwap"] };
+}
+export const planKey = (slug: string) => `tostov-reserve-plan-${slug}`;
+
 const esc = (v: unknown) =>
   String(v ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]!);
 const money = (amount: string | number, currency: string) =>
@@ -149,7 +163,13 @@ async function api<T>(path: string, body?: unknown): Promise<T> {
   return data;
 }
 
-const STEPS = ["Flights", "Hotels, tables & tickets", "Travellers", "Pay"];
+const STEPS = ["Flights", "Hotels, tables & tickets", "Travellers", "Review and pay"];
+/** Reservation page: the heading and the line under it, per step */
+const STEP_HEADS: Record<number, [string, string]> = {
+  1: ["Choose what we reserve", "Untick anything you'd rather book yourself. We reserve the rest and send every confirmation to you."],
+  2: ["Who's travelling", "Names exactly as on each passport, and how we reach you."],
+  3: ["Review and pay", "Check your trip once more. Nothing is booked until you pay."],
+};
 const CABINS: [string, string][] = [
   ["economy", "Economy"],
   ["premium_economy", "Premium economy"],
@@ -167,10 +187,19 @@ function rank(offers: Offer[], sort: Sort): Offer[] {
   return [...offers].sort((a, b) => by[sort](a) - by[sort](b));
 }
 
-export function initBooking(host: HTMLElement, slug: string, ctx: () => BookContext | null): { update: () => void } {
-  const section = host.querySelector<HTMLElement>("[data-book]")!;
-  const body = section.querySelector<HTMLElement>("[data-book-body]")!;
-  const stepsEl = section.querySelector<HTMLElement>("[data-book-steps]")!;
+export function initBooking(
+  host: HTMLElement,
+  slug: string,
+  ctx: () => BookContext | null,
+  mode: "plan" | "reserve" = "plan",
+): { update: () => void } {
+  const plan = mode === "plan";
+  const section = host.querySelector<HTMLElement>(plan ? "[data-flights]" : "[data-book]")!;
+  const body = section.querySelector<HTMLElement>(plan ? "[data-flights-body]" : "[data-book-body]")!;
+  const stepsEl = section.querySelector<HTMLElement>("[data-book-steps]") ?? document.createElement("ol");
+  // Plan mode: the flight search lives in a pop-up inside the Flights block
+  const dialog = section.querySelector<HTMLDialogElement>("[data-flights-dialog]");
+  const dialogBody = section.querySelector<HTMLElement>("[data-flights-dialog-body]");
   const KEY = `tostov-book-v2-${slug}`;
 
   let st: State = load();
@@ -310,7 +339,7 @@ export function initBooking(host: HTMLElement, slug: string, ctx: () => BookCont
         <button type="submit" class="bk-btn bk-btn--big"${busy ? " disabled" : ""}>${busy ? "Searching airlines…" : "Find flights"}</button>
         ${st.children.length ? `<div class="bk-ages">${st.children.map((a, i) => `<label>Child ${i + 1} age <select data-child-age="${i}">${Array.from({ length: 16 }, (_, k) => k + 2).map((n) => `<option${n === a ? " selected" : ""}>${n}</option>`).join("")}</select></label>`).join("")}</div>` : ""}
       </form>
-      <p class="bk-skip">Already have flights? <button type="button" class="bk-link" data-no-flight>Skip: book hotels, tables &amp; tickets only →</button></p>
+      <p class="bk-skip">${plan ? `Flights are optional. <button type="button" class="bk-link" data-no-flight>Skip flights and continue with my itinerary</button>` : `Already have flights? <button type="button" class="bk-link" data-no-flight>Skip: book hotels, tables &amp; tickets only</button>`}</p>
       ${
         offers.length
           ? `<div class="bk-picks" role="group" aria-label="Rank flights by">${pick(best, "Best value")}${pick(cheapest, "Cheapest")}${pick(fastest, "Fastest")}</div>
@@ -329,7 +358,7 @@ export function initBooking(host: HTMLElement, slug: string, ctx: () => BookCont
     const dateField = c.answers.start
       ? `<p class="bk-small">Trip dates from your plan: <strong>${esc(day(c.answers.start))} → ${esc(day(addDays(c.answers.start, c.option.days.length - 1)))}</strong></p>`
       : `<div class="bk-field bk-field--date"><label for="bk-start">First day of the trip</label><input id="bk-start" type="date" min="${today()}" value="${esc(start)}" data-start /></div>`;
-    if (!start) return `${dateField}<p class="bk-small">Choose the first day of your trip to see the hotels, tables and tickets we can book.</p>${backLink(0, "← Flights")}`;
+    if (!start) return `${dateField}<p class="bk-small">Choose the first day of your trip to see the hotels, tables and tickets we can book.</p>${backLink(0, "Back to flights")}`;
     const { answers, items } = trip(c);
     const hotels = items.hotels.map((h) => {
       const name = hotelName(h, answers);
@@ -363,7 +392,7 @@ export function initBooking(host: HTMLElement, slug: string, ctx: () => BookCont
       ${group("Entrance tickets", "Bought at the official price, published in US$.", tickets)}
       ${items.payOnDay.length ? `<p class="bk-small">Paid on the day, in local money: ${items.payOnDay.map((p) => `${esc(p.name)} (${esc(p.price)})`).join(", ")}.</p>` : ""}
       ${!hotels.length && !tables.length && !tickets.length ? `<p class="bk-small">This plan has nothing else we can book.</p>` : ""}
-      <div class="bk-actions">${backLink(0, "← Flights")}<button type="button" class="bk-btn bk-btn--big" data-bk-step="2">Continue to travellers →</button></div>`;
+      <div class="bk-actions">${backLink(0, "Back to flights")}<button type="button" class="bk-btn bk-btn--big" data-bk-step="2">Continue to travellers</button></div>`;
   }
 
   /* ---------- Step 3: travellers ---------- */
@@ -400,49 +429,107 @@ export function initBooking(host: HTMLElement, slug: string, ctx: () => BookCont
           <div class="bk-field bk-field--wide"><label for="bk-notes">Anything we should know? <span>(optional)</span></label><textarea id="bk-notes" name="notes" rows="3" maxlength="600" placeholder="Dietary needs, bed type, more tables at a restaurant you loved, late arrival…">${esc(st.notes)}</textarea></div>
         </fieldset>
         ${o ? `<p class="bk-small">Names must match each passport exactly. The airline receives these details to issue the tickets.</p>` : ""}
-        <div class="bk-actions">${backLink(1, "← Hotels, tables & tickets")}<button type="submit" class="bk-btn bk-btn--big">Review and pay →</button></div>
+        <div class="bk-actions">${backLink(1, "Back to hotels, tables & tickets")}<button type="submit" class="bk-btn bk-btn--big">Review and pay</button></div>
       </form>`;
   }
 
-  /* ---------- Step 4: pay ---------- */
-  function payStep(): string {
-    if (!quote) return `<p class="bk-small" role="status">${busy ? "Working out your total…" : ""}</p>${backLink(2, "← Travellers")}`;
+  /* ---------- Step 4: review and pay (a trip voucher with a payment stub) ---------- */
+  function payStep(c: BookContext | null): string {
+    if (!quote) return `<p class="bk-small" role="status">${busy ? "Working out your total…" : ""}</p>${backLink(2, "Back to travellers")}`;
     const q = quote;
     const who = st.offer ? st.travellers.map((t) => `${t.given_name} ${t.family_name}`).join(", ") : `${st.lead.given} ${st.lead.family}`;
     const hasEst = q.lines.some((l) => l.estimate);
-    return `<div class="bk-review">
-        <div>
-          <h3 class="bk-h">Booked for</h3>
-          <p>${esc(who)}</p>
-          <p class="bk-small">Confirmations and your receipt go to ${esc(st.email)}.</p>
-          ${st.notes ? `<p class="bk-small">Your note: “${esc(st.notes)}”</p>` : ""}
-          ${backLink(2, "← Edit travellers")}
-          ${backLink(1, "← Change what we book")}
-        </div>
-        <div class="bk-total">
-          <h3 class="bk-h">Your order</h3>
-          <dl>
-            ${q.lines.map((l) => `<div><dt>${esc(l.name)}${l.estimate ? ` <span class="bk-est">est.</span>` : ""}<small>${esc(l.detail)}</small></dt><dd>${l.amount ? esc(minor(l.amount, q.currency)) : "Free"}</dd></div>`).join("")}
-            <div class="bk-total__due"><dt>Pay Tos Tov now</dt><dd>${esc(minor(q.total, q.currency))}</dd></div>
+    const start = c ? startOf(c) : "";
+    const days = c?.option.days.length ?? 0;
+    const dates = start && days ? `${day(start)} to ${day(addDays(start, days - 1))}` : "";
+    const lines = q.lines
+      .map(
+        (l) => `<li class="voucher__line">
+          <span class="voucher__name">${esc(l.name)}<small>${esc(l.detail)}</small></span>
+          <span class="voucher__amount">${l.amount ? esc(minor(l.amount, q.currency)) : "Free"}${l.estimate ? `<em class="voucher__est">estimate</em>` : ""}</span>
+        </li>`,
+      )
+      .join("");
+    return `<article class="voucher" aria-label="Your reservation">
+        <div class="voucher__trip">
+          ${days ? `<p class="voucher__when">${days} day${days > 1 ? "s" : ""}${start ? ` from ${esc(day(start))}` : ""}</p>` : ""}
+          <h3 class="voucher__title">${esc(c?.option.title ?? "Your trip")}</h3>
+          <dl class="voucher__facts">
+            ${dates ? `<div><dt>Dates</dt><dd>${esc(dates)}</dd></div>` : ""}
+            <div><dt>Travellers</dt><dd>${esc(who)}</dd></div>
+            <div><dt>Confirmations go to</dt><dd>${esc(st.email)}</dd></div>
+            ${st.notes ? `<div><dt>Your note</dt><dd>${esc(st.notes)}</dd></div>` : ""}
           </dl>
-          ${q.rate ? `<p class="bk-small">Hotels and tickets converted from US$ at ${esc(q.rate)}, so you pay in one currency.</p>` : ""}
-          ${hasEst ? `<p class="bk-small">Hotels are charged at our estimate: we refund any difference if they cost less, and ask you before paying more.</p>` : ""}
-          ${st.offer ? `<p class="bk-small">Fare held until ${esc(new Date(st.offer.expires).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }))}. If the airline can't issue the tickets, we refund the flight part at once.</p>` : ""}
-          <p class="bk-small">Card payment is handled by Stripe; Tos Tov never sees your card number.</p>
-          <button type="button" class="bk-btn bk-btn--big bk-btn--pay" data-bk-pay${busy ? " disabled" : ""}>${busy ? "Opening secure payment…" : q.total ? `Pay ${esc(minor(q.total, q.currency))} securely` : "Send my booking request"}</button>
+          <h4 class="voucher__h">What we reserve</h4>
+          <ul class="voucher__lines">${lines}</ul>
+          <p class="voucher__edit">${backLink(2, "Edit travellers")}${backLink(1, "Change what we reserve")}</p>
         </div>
-      </div>`;
+        <div class="voucher__stub">
+          <p class="voucher__label">Total to pay now</p>
+          <p class="voucher__total">${esc(minor(q.total, q.currency))}</p>
+          ${hasEst ? `<p class="voucher__fine">Prices marked estimate are not confirmed yet: we refund any difference if they cost less, and ask you before paying more.</p>` : ""}
+          ${q.rate ? `<p class="voucher__fine">Hotels and tickets converted from US$ at ${esc(q.rate)}, so you pay in one currency.</p>` : ""}
+          ${st.offer ? `<p class="voucher__fine">Fare held until ${esc(new Date(st.offer.expires).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }))}. If the airline can't issue the tickets, we refund the flight part at once.</p>` : ""}
+          <button type="button" class="bk-btn bk-btn--big bk-btn--pay" data-bk-pay${busy ? " disabled" : ""}>${busy ? "Opening secure payment…" : q.total ? `Pay ${esc(minor(q.total, q.currency))} securely` : "Send my booking request"}</button>
+          <p class="voucher__fine">Card payment is handled by Stripe; Tos Tov never sees your card number.</p>
+        </div>
+      </article>`;
   }
 
-  const backLink = (step: Step, label: string) => `<button type="button" class="bk-link" data-bk-step="${step}">${esc(label)}</button>`;
+  // On the reservation page, flights are chosen on the plan page: link there instead of to a step
+  const backLink = (step: Step, label: string) =>
+    step === 0 && !plan
+      ? `<a class="bk-link" href="/plan/${slug}/#book">Change flights on my plan</a>`
+      : `<button type="button" class="bk-link" data-bk-step="${step}">${esc(label)}</button>`;
+
+  /* ---------- Plan mode: the Flights block ---------- */
+  function flightsSummary(): string {
+    if (st.offer)
+      return `<p class="bk-small">Your flights. You can still change them, or remove them and book your own.</p>
+        <ol class="bk-offers">${offerHtml(st.offer, -1, { chosen: true })}</ol>
+        <p class="bk-actions bk-actions--start"><button type="button" class="bk-btn" data-open-flights>Change flights</button><button type="button" class="bk-link" data-remove-flight>Remove flights</button></p>`;
+    if (st.noFlight)
+      return `<p>You're arranging your own flights. Your itinerary and reservations don't depend on them.</p>
+        <p class="bk-actions bk-actions--start"><button type="button" class="bk-btn" data-open-flights>Book tickets with us instead</button></p>`;
+    return `<p>Want us to book the flights too? Compare live fares from your own airport: airline, times, flight length, stops and price. It's optional: you can skip this and reserve the rest of your trip.</p>
+      <p class="bk-actions bk-actions--start"><button type="button" class="bk-btn bk-btn--big" data-open-flights>Book tickets</button><button type="button" class="bk-link" data-no-flight>Skip flights</button></p>`;
+  }
+  /** Save the chosen plan so the reservation page can rebuild it. */
+  function savePlan(c: BookContext): void {
+    const o = c.option;
+    const saved: SavedPlan = {
+      answers: { ...c.answers, start: startOf(c) || c.answers.start },
+      plan: { key: o.key, title: o.title, blurb: o.blurb, stopIds: o.stopIds, custom: o.custom, eatSwap: o.eatSwap, staySwap: o.staySwap },
+    };
+    sessionStorage.setItem(planKey(slug), JSON.stringify(saved));
+  }
 
   function draw(): void {
     const c = ctx();
     if (c) syncFromPlan(c);
-    stepsEl.innerHTML = STEPS.map((s, i) => `<li${i === st.step ? ' aria-current="step"' : ""} class="${i < st.step ? "is-done" : ""}"><span>${i + 1}</span>${s}</li>`).join("");
+    if (plan) {
+      if (c) savePlan(c);
+      const msg = status ? `<p class="bk-status" role="alert">${esc(status)}</p>` : "";
+      body.innerHTML = flightsSummary();
+      if (dialogBody) dialogBody.innerHTML = msg + flightsStep();
+      return;
+    }
+    stepsEl.innerHTML = STEPS.slice(1)
+      .map((s, k) => {
+        const i = k + 1;
+        return `<li${i === Math.max(1, st.step) ? ' aria-current="step"' : ""} class="${i < st.step ? "is-done" : ""}"><span>${k + 1}</span>${s}</li>`;
+      })
+      .join("");
     const msg = status ? `<p class="bk-status" role="alert">${esc(status)}</p>` : "";
-    const step = st.step > 0 && !st.offer && !st.noFlight ? 0 : st.step;
-    body.innerHTML = msg + (step === 0 || !c ? flightsStep() : step === 1 ? extrasStep(c) : step === 2 ? travellersStep() : payStep());
+    // Reserve mode: flights were chosen or skipped on the plan page
+    const step = Math.max(1, st.step);
+    body.innerHTML = msg + (step === 0 || !c ? flightsStep() : step === 1 ? extrasStep(c) : step === 2 ? travellersStep() : payStep(c));
+    // The section heading says what this step is for
+    const head = STEP_HEADS[step];
+    const title = section.querySelector<HTMLElement>("#book-title");
+    const intro = section.querySelector<HTMLElement>(".book__intro");
+    if (head && title) title.textContent = head[0];
+    if (head && intro) intro.textContent = head[1];
   }
 
   function go(step: Step): void {
@@ -652,14 +739,42 @@ export function initBooking(host: HTMLElement, slug: string, ctx: () => BookCont
       st.offer = o;
       st.noFlight = false;
       quote = null;
-      go(1);
+      if (plan) {
+        save();
+        dialog?.close();
+        draw();
+        section.scrollIntoView({ behavior: "smooth", block: "start" });
+      } else go(1);
       return;
     }
     if (t.closest("[data-no-flight]")) {
       st.offer = undefined;
       st.noFlight = true;
       quote = null;
-      go(1);
+      if (plan) {
+        save();
+        dialog?.close();
+        draw();
+      } else go(1);
+      return;
+    }
+    // Plan mode: open / close the flight pop-up, remove the chosen flights
+    if (t.closest("[data-open-flights]")) {
+      status = "";
+      draw();
+      dialog?.showModal();
+      return;
+    }
+    if (t.closest("[data-close-flights]")) {
+      dialog?.close();
+      return;
+    }
+    if (t.closest("[data-remove-flight]")) {
+      st.offer = undefined;
+      st.noFlight = false;
+      quote = null;
+      save();
+      draw();
       return;
     }
     const sortBtn = t.closest<HTMLButtonElement>("[data-sort]");
@@ -760,5 +875,8 @@ export function initBooking(host: HTMLElement, slug: string, ctx: () => BookCont
   }
 
   draw();
+  // Opened (or refreshed) on "Review and pay": fetch the total now, not only
+  // when arriving from the previous step
+  if (!plan && !param && !freeOrder && Math.max(1, st.step) === 3) void getQuote();
   return { update: draw };
 }

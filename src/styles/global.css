@@ -94,10 +94,11 @@ select {
 
 /* ---------- 4. Section title (e.g. "More places") ---------- */
 .section-title {
-  font-family: var(--font-display);
-  font-weight: 400;
-  font-size: var(--text-lg);
-  letter-spacing: 0.06em;
+  font-family: var(--font-body);
+  font-weight: 800;
+  font-size: clamp(1.6rem, 3vw, 2.2rem);
+  letter-spacing: 0.02em;
+  text-transform: uppercase; /* bold capitals, like the reference */
   text-align: center;
   color: var(--color-white);
 }
@@ -109,35 +110,47 @@ select {
   justify-content: center;
   gap: var(--space-2);
   min-height: var(--tap); /* 44 pt tap target */
-  padding: 0 1.2rem;
-  border: 0;
-  border-radius: var(--radius-control);
+  padding: 0 var(--space-5);
+  border: 1.5px solid transparent; /* every variant the same size */
+  border-radius: var(--radius-pill);
+  /* Sentence case, like the home page buttons: one button style site-wide */
   font-size: var(--text-sm);
-  font-weight: 600;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  text-transform: none;
   text-decoration: none;
   cursor: pointer;
-  transition: background-color 0.15s ease;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease;
 }
 
-/* Main action — saffron */
+/* Main action: one flat brass colour for every main button.
+   Accessible (WCAG AA): forest text on brass is 6.4:1; on hover it
+   turns forest with linen text (11.9:1). No dark edge. */
 .button--primary {
-  background: var(--color-saffron);
-  color: var(--color-white);
+  background: var(--color-button);
+  border: 1.5px solid transparent; /* no dark edge; same size */
+  color: var(--color-forest);
 }
 .button--primary:hover {
-  background: var(--color-saffron-dark);
+  background: var(--color-forest);
+  border-color: transparent;
+  color: var(--color-linen);
 }
 
-/* Quiet action — outlined, used on white cards */
+/* Quiet action: the same pill as an outline, fills with forest on hover.
+   One shape for every button; only the main action is filled brass. */
 .button--outline {
   background: transparent;
-  border: 1px solid var(--color-ink);
-  padding: 0 1rem;
-  font-size: var(--text-sm);
+  border-color: rgb(30 51 40 / 0.45);
+  color: var(--color-forest);
 }
 .button--outline:hover {
-  background: var(--color-ink);
-  color: var(--color-white);
+  background: var(--color-forest);
+  border-color: var(--color-forest);
+  color: var(--color-linen);
 }
 
 /* ---------- Place highlight ----------
@@ -162,4 +175,9 @@ select {
     animation: none;
     outline: 4px solid var(--color-saffron);
   }
+}
+
+/* ---------- Date fields: the whole field opens the calendar (scripts/datefields.ts) ---------- */
+input[type="date"] {
+  cursor: pointer;
 }

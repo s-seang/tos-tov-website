@@ -1,0 +1,114 @@
+---
+/* =============================================================
+   RESERVATION PAGE (/plan/<country>/reserve)
+   Opened from "All good? Reserve now" on the trip planner. The
+   chosen plan comes from the planner (sessionStorage, saved by
+   scripts/plan/book.ts); this page rebuilds it and runs the
+   reservation steps (scripts/plan/reserve.ts). Card payments return
+   here (api/checkout.ts), and the confirmation shows here.
+   ============================================================= */
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import PageHero from "@/components/PageHero.astro";
+import Footer from "@/components/Footer.astro";
+import { tripCountries } from "@/data/trips";
+import { countriesById } from "@/data/countries";
+import { buildTripPool, type TripPool } from "@/lib/trip";
+import "@/styles/booking.css";
+
+export function getStaticPaths() {
+  return tripCountries.map((trip) => ({ params: { country: trip.slug }, props: { pool: buildTripPool(trip) } }));
+}
+
+interface Props {
+  pool: TripPool;
+}
+
+const { pool } = Astro.props;
+const country = countriesById.get(pool.countryId)!;
+---
+
+<BaseLayout
+  title={`Reserve your trip to ${pool.name} · Tos Tov`}
+  description={`Reserve the hotels, restaurant tables and tickets of your ${pool.name} plan with Tos Tov.`}
+>
+  <main class="reserve" data-reserve>
+    <PageHero title={`Reserve your trip to ${pool.name}`} subtitle="Check each booking, add your travellers, then send it to us." image={country.backdrop} low>
+      <a class="back" href={`/plan/${pool.slug}/`}>Back to my plan</a>
+    </PageHero>
+
+    <div class="container">
+
+    <!-- Shown when there is no plan to reserve (opened directly, or another browser tab) -->
+    <div class="reserve__empty" data-reserve-empty hidden>
+      <h2>Choose a plan first</h2>
+      <p>Make or open a plan in the trip planner, then press "Reserve Now" under it.</p>
+      <a class="button button--primary" href={`/plan/${pool.slug}/`}>Go to the trip planner</a>
+    </div>
+
+    <section class="book" data-book aria-labelledby="book-title" hidden>
+      <div class="book__head">
+        <div>
+          <p class="book__kicker" data-reserve-plan>Your plan</p>
+          <h2 class="book__title" id="book-title">Hotels, tables &amp; tickets</h2>
+          <p class="book__intro">Choose what you'd like us to reserve. We book each one for you and send every confirmation to you.</p>
+        </div>
+        <ol class="book__steps" data-book-steps aria-label="Reservation steps"></ol>
+      </div>
+      <div data-book-body></div>
+    </section>
+    </div>
+  </main>
+  <Footer />
+</BaseLayout>
+
+<!-- The country's trip data, for rebuilding the plan in the browser -->
+<script type="application/json" data-trip-pool set:html={JSON.stringify(pool)} />
+
+<script>
+  import "@/scripts/plan/reserve";
+</script>
+
+<style>
+  .back {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--tap);
+    margin-top: var(--space-3);
+    color: var(--color-white);
+    font-weight: 600;
+  }
+  .reserve {
+    /* One type family on this page (the site's display serif is not used here) */
+    --font-display: var(--font-body);
+    padding-bottom: var(--space-8);
+  }
+  /* The small line above the heading: sentence case, not spaced capitals */
+  .reserve :global(.book__kicker) {
+    text-transform: none;
+    letter-spacing: 0;
+    font-size: var(--text-sm);
+  }
+  .reserve :global(.book__title) {
+    font-weight: 700;
+  }
+  /* The photo header's title: the page's one type family, bold, sentence case */
+  .reserve :global(.page-hero__title) {
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    text-transform: none;
+  }
+  .reserve__empty {
+    display: grid;
+    justify-items: start;
+    gap: var(--space-3);
+    margin-top: var(--space-7);
+    padding: var(--space-6);
+    border-radius: 28px;
+    background: var(--color-linen);
+    color: var(--color-forest);
+  }
+  .reserve__empty h2 {
+    font-weight: 700;
+    font-size: var(--text-xl);
+  }
+</style>

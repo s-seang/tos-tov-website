@@ -20,18 +20,9 @@ const today = new Date().toISOString().slice(0, 10);
 ---
 
 <form id="search" class="search" data-search-form>
-  <!-- ---------- Tabs: Hotels / Restaurants ---------- -->
-  <fieldset class="search__tabs">
-    <legend class="visually-hidden">What are you looking for?</legend>
-    <label class="search__tab">
-      <input type="radio" name="kind" value="stay" checked={kind === "stay"} />
-      <Icon name="bed" size={18} /> Hotels
-    </label>
-    <label class="search__tab">
-      <input type="radio" name="kind" value="eat" checked={kind === "eat"} />
-      <Icon name="bowl" size={18} /> Restaurants
-    </label>
-  </fieldset>
+  <!-- No Hotels / Restaurants tabs: the page decides what is searched
+       (hotels, or restaurants on the Restaurants page) -->
+  <input type="hidden" name="kind" value={kind} />
 
   <!-- ---------- Fields ---------- -->
   <div class="search__fields">
@@ -60,6 +51,8 @@ const today = new Date().toISOString().slice(0, 10);
 </form>
 
 <style>
+  /* Quiet-luxury look: linen panel, hairlines, small spaced capitals */
+
   /* ---------- Wrapper ---------- */
   .search {
     max-width: 52rem;
@@ -68,81 +61,90 @@ const today = new Date().toISOString().slice(0, 10);
     color: var(--color-ink);
   }
 
-  /* ---------- Tabs ---------- */
-  .search__tabs {
-    display: flex;
-    gap: var(--space-1);
-    margin: 0;
-    padding: 0;
-    border: 0;
-  }
-  .search__tab {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
-    min-height: var(--tap);
-    padding: var(--space-2) var(--space-4);
-    background: rgb(20 35 28 / 0.55);
-    color: var(--color-white);
-    border-radius: var(--radius-control) var(--radius-control) 0 0;
-    font-size: var(--text-sm);
-    font-weight: 500;
-    cursor: pointer;
-    backdrop-filter: blur(6px);
-  }
-  .search__tab input {
-    position: absolute;
-    opacity: 0;
-  }
-  /* Selected tab turns white and joins the panel */
-  .search__tab:has(input:checked) {
-    background: var(--color-sandstone);
-    color: var(--color-ink);
-  }
-  .search__tab:has(input:focus-visible) {
-    box-shadow: var(--focus-ring);
-  }
-
   /* ---------- Fields panel ---------- */
   .search__fields {
     display: grid;
     grid-template-columns: 1.4fr 1fr 0.7fr auto;
-    gap: var(--space-3);
-    align-items: end;
-    padding: var(--space-4);
-    background: var(--color-sandstone);
-    border-radius: 0 var(--radius-control) var(--radius-control) var(--radius-control);
-    box-shadow: var(--shadow-card);
+    gap: 0;
+    align-items: stretch;
+    padding: var(--space-2);
+    background: rgb(245 240 230 / 0.94);
+    border: 1px solid rgb(255 255 255 / 0.6);
+    border-radius: 999px;
+    box-shadow: 0 30px 60px -30px rgb(10 22 18 / 0.7);
+    backdrop-filter: blur(14px);
   }
   .search__field {
     display: grid;
-    gap: var(--space-1);
+    align-content: center;
+    gap: 2px;
+    padding: var(--space-2) var(--space-5);
+    border-radius: 999px;
+    transition: background 0.2s ease;
+  }
+  /* Fine straight dividers between the fields (a line, not a border,
+     so the rounded field shape doesn't bend it) */
+  .search__field {
+    position: relative;
+  }
+  .search__field + .search__field::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 22%;
+    bottom: 22%;
+    width: 1px;
+    background: rgb(30 51 40 / 0.14);
+  }
+  .search__field:hover,
+  .search__field:focus-within {
+    background: rgb(255 255 255 / 0.7);
+  }
+  /* Keyboard focus: a fine brass ring around the whole field */
+  .search__field:has(:focus-visible) {
+    box-shadow: inset 0 0 0 1px var(--color-brass);
   }
   .search__label {
     display: inline-flex;
     align-items: center;
-    gap: var(--space-1);
-    font-size: var(--text-xs);
-    color: var(--color-ink-muted);
+    gap: 6px;
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    color: var(--color-saffron-dark);
   }
   .search__field select,
   .search__field input {
     width: 100%;
-    height: 2.75rem; /* same height for select + inputs so labels line up */
-    padding: 0 0.6rem;
-    background: var(--color-white);
-    border: 1px solid var(--color-line);
-    border-radius: var(--radius-control);
+    height: 1.9rem;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    color: var(--color-forest);
+    font-family: var(--font-display);
+    font-weight: 500;
+    font-size: var(--text-md);
+    outline: none;
+    box-shadow: none;
+    cursor: pointer;
   }
   .search__submit {
-    height: 2.75rem;
-    padding-inline: var(--space-5);
+    min-height: 3.5rem;
+    padding-inline: var(--space-6);
   }
 
   /* ---------- Mobile: stack fields ---------- */
   @media (max-width: 720px) {
     .search__fields {
       grid-template-columns: 1fr 1fr;
+      gap: var(--space-1);
+      border-radius: 22px;
+    }
+    .search__field {
+      border-radius: 14px;
+    }
+    .search__field + .search__field::before {
+      display: none;
     }
     .search__field:first-child,
     .search__submit {

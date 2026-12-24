@@ -4,7 +4,7 @@
    Closed:  the whole world map.
    Open:    the map zooms in on the clicked country:
             ┌──────────────────────────────────────────┐
-            │ ← All countries                          │
+            │ (name block, no back button)             │
             │ Country name                             │  name (top left)
             │ tagline · 6 places      ●  Angkor Wat    │
             │                    ●                     │  place pins
@@ -17,7 +17,7 @@
    Small screens: the name sits above the map and the strip
    below it, so the map itself stays clear.
    Behaviour: src/scripts/world/ (start with index.ts).
-   To close: "← All countries", click the sea or outside the map, or Esc.
+   To close: click the sea or outside the map, or press Esc.
    ============================================================= */
 import WorldMap from "./WorldMap.astro";
 import CountryTooltip from "./CountryTooltip.astro";
@@ -70,14 +70,11 @@ const countryData = Object.fromEntries(
     <div class="explorer__stage">
       <!-- ---------- Country name + back button (shown while zoomed in) ---------- -->
       <div class="zoom-head" data-zoom-head data-zoom-ui hidden>
-        <button type="button" class="zoom-head__back" data-zoom-back>
-          <span aria-hidden="true">←</span> All countries
-        </button>
         <h2 class="zoom-head__name" tabindex="-1" data-zoom-name>Country</h2>
         <p class="zoom-head__tagline" data-zoom-tagline></p>
         <!-- Trip planner for this country (href set by zoom.ts; hidden without one) -->
         <a class="zoom-head__plan button button--primary" href="/plan/cambodia" data-zoom-plan hidden>
-          Plan your trip <span aria-hidden="true">→</span>
+          Plan your trip
         </a>
       </div>
 
@@ -153,42 +150,10 @@ const countryData = Object.fromEntries(
   .zoom-head[hidden] {
     display: none;
   }
-  /* Back: a clear pill, not a faint link */
-  .zoom-head__back {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
-    min-height: var(--tap);
-    padding: 0 1rem 0 0.8rem;
-    background: rgb(15 25 20 / 0.45);
-    border: 1px solid rgb(255 255 255 / 0.3);
-    border-radius: var(--radius-pill);
-    color: var(--color-white);
-    font: inherit;
-    font-size: var(--text-sm);
-    font-weight: 600;
-    text-shadow: none;
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
-    cursor: pointer;
-    transition:
-      background-color 0.15s ease,
-      border-color 0.15s ease;
-  }
-  .zoom-head__back:hover {
-    background: rgb(15 25 20 / 0.7);
-    border-color: rgb(255 255 255 / 0.6);
-  }
-  .zoom-head__back span {
-    transition: transform 0.15s ease;
-  }
-  .zoom-head__back:hover span {
-    transform: translateX(-3px);
-  }
   .zoom-head__name {
-    margin-top: var(--space-3);
-    font-family: var(--font-display);
-    font-weight: 400;
+    margin-top: 0; /* first line of the name block now */
+    font-family: var(--font-body);
+    font-weight: 700;
     font-size: clamp(1.8rem, 3.2vw, 2.6rem);
     line-height: 1.05;
   }
@@ -205,13 +170,6 @@ const countryData = Object.fromEntries(
   .zoom-head__plan {
     margin-top: var(--space-3);
     text-shadow: none;
-    box-shadow: 0 6px 18px -8px rgb(0 0 0 / 0.6);
-  }
-  .zoom-head__plan span {
-    transition: transform 0.15s ease;
-  }
-  .zoom-head__plan:hover span {
-    transform: translateX(3px);
   }
 
   /* =============================================================
@@ -293,7 +251,7 @@ const countryData = Object.fromEntries(
   }
   .maplabels :global(.ml--capital) {
     font-size: 14px;
-    font-weight: 800;
+    font-weight: 700;
   }
   .maplabels :global(:is(.ml--town, .ml--city, .ml--capital))::before {
     content: "";
@@ -446,10 +404,12 @@ const countryData = Object.fromEntries(
   /* =============================================================
      PHOTO STRIP
      ============================================================= */
+  /* Under the map (not over it) on every screen, so the zoomed-in
+     country has the whole map box and nothing covers its south */
   .strip {
-    position: absolute;
+    position: relative;
     z-index: 3;
-    inset: auto 0 0;
+    margin-top: var(--space-4);
     contain: inline-size; /* a long row of cards scrolls; it never widens the page */
     opacity: 0;
     transform: translateY(16px);
@@ -609,7 +569,6 @@ const countryData = Object.fromEntries(
      ============================================================= */
   @media (max-width: 1100px) {
     .strip {
-      position: static;
       margin-top: var(--space-2);
     }
   }

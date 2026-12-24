@@ -6,7 +6,6 @@
    at the bottom so the featured cards can overlap it.
    ============================================================= */
 import Header from "./Header.astro";
-import SearchBar from "./SearchBar.astro";
 import WorldExplorer from "./world/WorldExplorer.astro";
 import { site } from "@/data/site";
 ---
@@ -36,9 +35,7 @@ import { site } from "@/data/site";
     <!-- World map: hover for a preview, click for details -->
     <WorldExplorer />
 
-    <div class="hero__search">
-      <SearchBar />
-    </div>
+    <!-- The search bar now sits in "Suggested for You", under "See on the map" -->
   </div>
 </section>
 
@@ -49,7 +46,7 @@ import { site } from "@/data/site";
     min-height: min(100svh, 52rem);
     display: grid;
     align-items: center;
-    padding-block: 9rem 11rem; /* bottom space = where the cards overlap */
+    padding-block: 6.5rem 11rem; /* bottom space = where the cards overlap */
     overflow: hidden;
     color: var(--color-white);
   }
@@ -106,7 +103,9 @@ import { site } from "@/data/site";
   /* ---------- Text ---------- */
   /* Wider than the rest of the page so the map can be big */
   .hero__content {
-    width: min(100% - 2rem, 96rem);
+    /* The map is about 2:1. Its width is capped by the screen height
+       so the whole map fits on the first screen */
+    width: min(100% - 2rem, 96rem, (100svh - 10rem) * 2);
     margin-inline: auto;
     text-align: center;
   }
@@ -117,10 +116,20 @@ import { site } from "@/data/site";
     }
   }
 
-  /* ---------- Search bar under the map ---------- */
-  .hero__search {
-    width: min(100%, var(--page-width));
-    margin: var(--space-6) auto 0;
+  /* ---------- First screen = the map only ----------
+     The map area fills the screen below the header, with the map
+     centred in it, so the search bar starts just below the first
+     screen (one short scroll). Phones keep the compact layout: a
+     full-height area would leave a small map in a lot of empty photo. */
+  @media (min-width: 701px) {
+    .hero__content :global(.explorer) {
+      display: grid;
+      align-content: center;
+      /* screen minus the header space; plus the place strip while a country
+         is open (--strip-space, set by scripts/world/zoom.ts), so the map
+         stays where it is when the strip appears */
+      min-height: calc(100svh - 6.5rem + var(--strip-space, 0px));
+    }
   }
 
 </style>

@@ -4,6 +4,9 @@
    The HTML shell every page uses: <head>, fonts, global CSS.
    ============================================================= */
 import "@/styles/global.css";
+/* Shared motion system on every page: page fade + button/link feedback.
+   Card + section motion only where a page marks them (m-card, data-reveal). */
+import "@/styles/motion.css";
 
 interface Props {
   title: string;
@@ -27,10 +30,14 @@ const { title, description } = Astro.props;
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;500;600&family=Marcellus&family=Moul&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;500;600;700&family=Moul&display=swap"
     />
   </head>
   <body id="top">
     <slot />
+    <!-- Every date field: type it, or click anywhere in it for the calendar -->
+    <script>
+      import "@/scripts/datefields";
+    </script>
   </body>
 </html>

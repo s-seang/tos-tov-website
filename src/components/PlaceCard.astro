@@ -6,11 +6,8 @@
    - action "hotels" (Cambodia): the button has data-find-province,
      which search.ts uses to show hotels + restaurants there.
    - action "video" (country guides): the button plays the video.
-   If the place has a video, the photo gets a play button too
-   (scripts/video.ts opens the player).
    ============================================================= */
 import type { Place } from "@/types";
-import Icon from "./Icon.astro";
 
 interface Props {
   place: Place;
@@ -21,7 +18,7 @@ const { place, action = "hotels" } = Astro.props;
 ---
 
 <!-- data-place-names: lets a click on the map's photo strip scroll here (scripts/guide.ts) -->
-<article class="card" data-place-names={[place.name, ...(place.mapNames ?? [])].join("|")}>
+<article class="card m-card" data-place-names={[place.name, ...(place.mapNames ?? [])].join("|")}>
   <!-- ---------- Title ---------- -->
   <header class="card__head">
     <h3 class="card__title">{place.name}</h3>
@@ -30,20 +27,7 @@ const { place, action = "hotels" } = Astro.props;
 
   <!-- ---------- Photo (+ play button) ---------- -->
   <div class="card__media">
-    <img class="card__photo" src={place.image} alt={place.imageAlt} loading="lazy" />
-    {
-      place.video && (
-        <button
-          type="button"
-          class="card__play"
-          data-video-id={place.video}
-          data-video-title={place.name}
-          aria-label={`Play a video of ${place.name}`}
-        >
-          <Icon name="play" size={22} />
-        </button>
-      )
-    }
+    <img class="card__photo m-photo" src={place.image} alt={place.imageAlt} loading="lazy" />
   </div>
 
   <!-- ---------- Text + action ---------- -->
@@ -60,90 +44,83 @@ const { place, action = "hotels" } = Astro.props;
           Watch the video
         </button>
       ) : (
-        <button class="button button--outline" type="button" data-find-province={place.province}>
-          Hotels in {place.province}
-        </button>
+        place.video ? (
+          <button class="button button--outline" type="button" data-video-id={place.video} data-video-title={place.name}>
+            Watch the video
+          </button>
+        ) : null
       )
     }
   </div>
 </article>
 
 <style>
+  /* Home page card style (src/styles/home.css): a rounded photo card,
+     soft shade at the bottom, words left-aligned on the photo:
+     place line, bold name, description, then the button. */
   .card {
+    position: relative;
+    isolation: isolate;
     display: flex;
     flex-direction: column;
-    background: var(--color-sandstone);
-    box-shadow: var(--shadow-card);
+    justify-content: flex-end;
+    aspect-ratio: 3 / 4;
+    min-height: 26rem;
+    overflow: hidden;
+    border-radius: var(--card-radius, var(--radius-lg));
+    background: var(--color-pond-deep);
+    box-shadow: var(--card-shadow, var(--shadow-card));
+    color: var(--color-white);
   }
 
-  /* ---------- Title area (tall, like the reference) ---------- */
-  .card__head {
-    min-height: 8rem; /* room for a 2-line title so photos line up */
-    padding: var(--space-5) var(--space-5) var(--space-4);
-  }
-  .card__title {
-    font-family: var(--font-display);
-    font-weight: 400;
-    font-size: var(--text-lg);
-    line-height: 1.15;
-    text-transform: uppercase;
-    letter-spacing: 0.03em;
-  }
-  .card__province {
-    margin-top: var(--space-2);
-    font-size: var(--text-sm);
-    color: var(--color-ink-muted);
-  }
-
-  /* ---------- Photo ---------- */
+  /* ---------- Photo fills the card ---------- */
   .card__media {
-    position: relative;
+    position: absolute;
+    inset: 0;
+    z-index: -1;
   }
   .card__photo {
     width: 100%;
-    aspect-ratio: 4 / 3;
+    height: 100%;
     object-fit: cover;
   }
-  /* Round play button in the middle of the photo */
-  .card__play {
+  .card__media::after {
+    content: "";
     position: absolute;
-    left: 50%;
-    top: 50%;
-    display: grid;
-    place-items: center;
-    width: 3.5rem;
-    height: 3.5rem;
-    padding-left: 3px; /* optically centre the triangle */
-    translate: -50% -50%;
-    background: rgb(255 255 255 / 0.9);
-    border: 0;
-    border-radius: var(--radius-pill);
-    color: var(--color-pond-deep);
-    box-shadow: 0 6px 20px rgb(0 0 0 / 0.35);
-    cursor: pointer;
-    transition:
-      transform 0.2s ease,
-      background-color 0.2s ease;
-  }
-  .card__play:hover,
-  .card__play:focus-visible {
-    transform: scale(1.1);
-    background: var(--color-white);
+    inset: 30% 0 0;
+    background: var(--card-shade, linear-gradient(to bottom, rgb(10 22 18 / 0), rgb(10 22 18 / 0.85)));
+    pointer-events: none;
   }
 
-  /* ---------- Body ---------- */
-  .card__body {
-    flex: 1;
+  /* ---------- Words on the photo ---------- */
+  .card__head {
     display: flex;
     flex-direction: column;
-    align-items: center;
-    gap: var(--space-5);
-    padding: var(--space-5);
-    text-align: center;
+    padding: 0 var(--space-5);
+  }
+  .card__province {
+    order: -1; /* place line above the name */
+    font-size: var(--text-sm);
+    font-weight: 600;
+    color: rgb(255 255 255 / 0.9);
+  }
+  .card__title {
+    margin-top: var(--space-1);
+    font-family: var(--font-body);
+    font-weight: 700;
+    font-size: var(--text-lg);
+    line-height: 1.15;
+  }
+  .card__body {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-4);
+    padding: var(--space-2) var(--space-5) var(--space-5);
   }
   .card__summary {
-    flex: 1;
     font-size: var(--text-sm);
-    line-height: 1.6;
+    line-height: 1.5;
+    color: rgb(255 255 255 / 0.9);
   }
 </style>

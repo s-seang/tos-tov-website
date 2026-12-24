@@ -8,6 +8,7 @@
 import PlaceCard from "./PlaceCard.astro";
 import { featuredPlaces } from "@/data/places";
 import type { Place } from "@/types";
+import { alreadyShown } from "@/lib/samePlace";
 
 interface Props {
   places?: Place[];
@@ -16,18 +17,23 @@ interface Props {
   idPrefix?: string;
   /** Visually hidden heading, read by screen readers. */
   title?: string;
+  /** Places already shown higher on the page: left out here */
+  exclude?: string[];
 }
 
-const { places = featuredPlaces, action = "hotels", idPrefix = "kh", title = "Top places to visit" } = Astro.props;
+const { places: all = featuredPlaces, action = "hotels", idPrefix = "kh", title = "Top places to visit", exclude = [] } = Astro.props;
+const places = all.filter((p) => !alreadyShown(p.name, exclude));
 const titleId = `${idPrefix}-featured-title`;
 ---
 
-<section class="featured container" aria-labelledby={titleId}>
-  <h2 id={titleId} class="visually-hidden">{title}</h2>
+{places.length > 0 && (
+<section class="featured container" aria-labelledby={titleId} data-reveal>
+  <h2 id={titleId} class="section-title featured__title">{title}</h2>
   <div class="featured__grid">
     {places.map((place) => <PlaceCard place={place} action={action} />)}
   </div>
 </section>
+)}
 
 <style>
   .featured {
@@ -35,10 +41,13 @@ const titleId = `${idPrefix}-featured-title`;
     z-index: 2;
     margin-top: -9rem; /* pull the cards up over the hero photo */
   }
+  .featured__title {
+    margin-bottom: var(--head-gap, var(--space-6));
+  }
   .featured__grid {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    gap: var(--space-5);
+    gap: var(--space-4); /* same gap as every card row on the page */
   }
 
   @media (max-width: 860px) {

@@ -79,6 +79,12 @@ document.querySelectorAll<HTMLButtonElement>("[data-find-province]").forEach((bu
   button.addEventListener("click", () => {
     const province = button.dataset.findProvince ?? "";
 
+    // No hotel list on this page (the home page): open the Hotels page for that province
+    if (!document.querySelector('[data-group="stay"]')) {
+      location.href = province ? `/hotels?province=${encodeURIComponent(province)}` : "/hotels";
+      return;
+    }
+
     // Keep the search bar in sync so the user sees what was searched
     const select = form?.querySelector<HTMLSelectElement>('select[name="province"]');
     if (select) select.value = province;

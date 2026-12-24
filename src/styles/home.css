@@ -1,0 +1,173 @@
+/* =============================================================
+   HOME PAGE DESIGN SYSTEM
+   Loaded only by src/pages/index.astro; every rule is inside .home,
+   so other pages are not affected.
+
+   2 fonts   Kantumruy Pro: all text (400 body, 600 labels, 700
+             headings + names). Moul: the Khmer logo only.
+   Colour    Main: green (--color-pond page, --color-forest dark).
+             Accent: brass (--color-button, --color-brass,
+             --color-saffron-dark for text on light).
+             Neutrals: --color-linen, --color-white.
+   Spacing   --space-1 … --space-8 only. Sections: --section-pad
+             top and bottom; heading to content: --head-gap.
+   Button    One style: brass pill, forest edge + text; forest on hover.
+   Card      One style: photo card (see --card-* below and each
+             card component).
+   ============================================================= */
+
+.home {
+  /* ---------- Fonts: one family for all text ---------- */
+  --font-display: var(--font-body);
+
+  /* ---------- Colour: one accent (no second green, no jade) ---------- */
+  --color-jade: var(--color-brass-light);
+  --color-pond-soft: var(--color-pond);
+
+  /* ---------- Spacing rhythm ---------- */
+  --section-pad: var(--space-8);
+  --head-gap: var(--space-6);
+
+  /* ---------- Type roles ---------- */
+  --heading-size: clamp(2rem, 4.2vw, 3rem);
+  --display-size: clamp(2.8rem, 7vw, 5rem);
+
+  /* ---------- Card ---------- */
+  --card-radius: var(--radius-lg);
+  --card-shadow: var(--shadow-card);
+  --card-shade: linear-gradient(to bottom, rgb(10 22 18 / 0) 0%, rgb(10 22 18 / 0.85) 100%);
+}
+
+/* =============================================================
+   BUTTON: one style for every text button on the page
+   ============================================================= */
+.home .button,
+.home .button--primary,
+.home .button--outline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--tap);
+  padding: 0 var(--space-5);
+  border: 1.5px solid transparent; /* no dark edge; same size */
+  border-radius: var(--radius-pill);
+  background: var(--color-button);
+  color: var(--color-forest);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  text-transform: none;
+  text-decoration: none;
+  box-shadow: none;
+  cursor: pointer;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease;
+}
+.home .button:hover,
+.home .button--primary:hover,
+.home .button--outline:hover {
+  background: var(--color-forest);
+  border-color: transparent;
+  color: var(--color-linen);
+}
+
+/* =============================================================
+   SEARCH BAR (shared with the Hotels / Restaurants pages)
+   ============================================================= */
+body .home .search .search__label {
+  font-size: var(--text-xs);
+  letter-spacing: 0.01em;
+  text-transform: none;
+}
+body .home .search .search__field select,
+body .home .search .search__field input {
+  font-family: var(--font-body);
+  font-size: var(--text-base);
+  font-weight: 600;
+}
+body .home .search .search__submit {
+  min-height: 3.5rem;
+}
+
+/* =============================================================
+   VIDEO SECTION (shared with the Contact page)
+   ============================================================= */
+body .home .cine {
+  margin-top: 0;
+  padding-block: var(--space-8);
+}
+body .home .cine .cine__title {
+  font-weight: 700;
+  font-size: var(--display-size);
+}
+/* "Watch the video" is a button like every other */
+body .home .cine .cine__watch {
+  min-height: var(--tap);
+  margin-top: var(--space-6);
+  padding: 0 var(--space-5) 0 var(--space-2);
+  border: 1.5px solid transparent; /* no dark edge; same size */
+  border-radius: var(--radius-pill);
+  background: var(--color-button);
+  color: var(--color-forest);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+body .home .cine .cine__watch:hover {
+  background: var(--color-forest);
+  color: var(--color-linen);
+}
+body .home .cine .cine__watch-icon {
+  width: 2rem;
+  height: 2rem;
+  border-color: transparent; /* no dark ring inside the button */
+}
+body .home .cine .cine__watch:hover .cine__watch-icon {
+  background: none;
+  color: inherit;
+}
+/* Thumbnails follow the card style */
+body .home .cine .cine__thumb {
+  border-radius: var(--card-radius);
+  box-shadow: var(--card-shadow);
+}
+body .home .cine .cine__thumb::after {
+  inset: 40% 0 0;
+  background: var(--card-shade);
+}
+body .home .cine .cine__thumb-name {
+  inset: auto var(--space-3) var(--space-3);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* =============================================================
+   SECTION HEADINGS: one style, left-aligned
+   ============================================================= */
+body .home :is(.suggest__title, .explore__title, .section-title) {
+  font-family: var(--font-body);
+  font-weight: 700;
+  font-size: var(--heading-size);
+  line-height: 1.05;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  text-align: left;
+}
+
+/* =============================================================
+   FOOTER (shared): the system's one light neutral
+   ============================================================= */
+body .home .footer {
+  background: var(--color-linen);
+}
+
+
+/* Sideways card rows scroll, which clips anything outside them: give
+   the lifted card room at the top (spacing scale) */
+body .home :is(.more__track, .sr__track) {
+  padding-top: var(--space-2);
+}

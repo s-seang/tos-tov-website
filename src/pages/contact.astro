@@ -9,6 +9,7 @@ import BaseLayout from "@/layouts/BaseLayout.astro";
 import PageHero from "@/components/PageHero.astro";
 import VideoCta from "@/components/VideoCta.astro";
 import Footer from "@/components/Footer.astro";
+import VideoDialog from "@/components/VideoDialog.astro";
 import Icon from "@/components/Icon.astro";
 import { socialLinks } from "@/data/site";
 ---
@@ -38,11 +39,18 @@ import { socialLinks } from "@/data/site";
       </ul>
     </PageHero>
 
-    <VideoCta />
+    <VideoCta thumbs={false} />
   </main>
 
   <Footer />
+
+  <!-- Player for the video buttons in the video section -->
+  <VideoDialog />
 </BaseLayout>
+
+<script>
+  import "@/scripts/video";
+</script>
 
 <style>
   .channels {

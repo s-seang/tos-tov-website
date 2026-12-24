@@ -25,7 +25,7 @@ const where = [place.city, place.country].filter((v, i, all) => all.indexOf(v) =
 <BaseLayout title={`${place.name} · Tos Tov`} description={place.tagline}>
   <main>
     <PageHero title={place.name} subtitle={`${place.category} · ${where}`} image={coverOf(place).src}>
-      <a class="back" href="/#explore-title">← Back to Explore the World</a>
+      <a class="back" href="/#explore-title">Back to Explore Cambodia</a>
     </PageHero>
     <PlaceDetail place={place} />
   </main>

@@ -1,4 +1,5 @@
 ---
+import "@/styles/booking.css"; // booking styles, shared with the reservation page
 /* =============================================================
    TRIP PLANNER (/plan/<country>)
    1. Questionnaire (dark panel): left, the 7 questions as a
@@ -422,11 +423,11 @@ const INTEREST_ICONS: Record<Interest, [string, string]> = {
         </svg>
         <div class="routemap__legend">
         <ul class="routemap__key">
-          <li><span class="k k--stop">1</span> Places, in visiting order</li>
+          <li><span class="k k--stop">1</span> Stops, in order</li>
           <li><span class="k k--home"></span> Arrival city</li>
-          <li><span class="k k--spot"></span> Checked hotel or restaurant</li>
+          <li><span class="k k--spot"></span> Hotels and restaurants</li>
         </ul>
-        <p class="routemap__note">Lines are straight for clarity. Real roads, rail and ferry routes are longer.</p>
+        <p class="routemap__note">Straight lines; real routes are longer.</p>
         </div>
       </aside>
     </div>
@@ -435,22 +436,38 @@ const INTEREST_ICONS: Record<Interest, [string, string]> = {
       <div class="plan" id="plan" data-plan aria-labelledby="plan-title"></div>
     </div>
 
+    <!-- Flights (optional): live fares in a pop-up (scripts/plan/book.ts, plan mode) -->
+    <section class="book book--flights" id="book" data-flights aria-labelledby="flights-title">
+      <div class="book__head">
+        <div>
+          <p class="book__kicker">Optional</p>
+          <h2 class="book__title" id="flights-title">Flights</h2>
+        </div>
+      </div>
+      <div data-flights-body></div>
+      <dialog class="flightpop" data-flights-dialog aria-labelledby="flightpop-title">
+        <div class="flightpop__panel">
+          <div class="flightpop__head">
+            <h2 class="flightpop__title" id="flightpop-title">Choose your flights</h2>
+            <button type="button" class="flightpop__close" data-close-flights aria-label="Close">✕</button>
+          </div>
+          <div data-flights-dialog-body></div>
+        </div>
+      </dialog>
+    </section>
+
+    <!-- All good? Reserve now: on to the reservation page -->
+    <section class="reservecta" aria-labelledby="reservecta-title">
+      <div>
+        <h2 class="reservecta__title" id="reservecta-title">All good? Reserve now</h2>
+        <p class="reservecta__text">Happy with your plan? We reserve the hotels, restaurant tables and entrance tickets for you, day by day, and book your flights if you chose them. You check every booking before anything is sent.</p>
+      </div>
+      <a class="button button--primary reservecta__btn" href={`/plan/${pool.slug}/reserve/`}>Reserve Now</a>
+    </section>
+
     <section class="budget" aria-labelledby="budget-title">
       <h3 class="budget__title" id="budget-title">Daily budget</h3>
       <div data-budget></div>
-    </section>
-
-    <!-- Book this trip: live flights from the traveller's airport, details, payment -->
-    <section class="book" id="book" data-book aria-labelledby="book-title">
-      <div class="book__head">
-        <div>
-          <p class="book__kicker">Book the whole trip with Tos Tov</p>
-          <h2 class="book__title" id="book-title">Flights, hotels, tables &amp; tickets</h2>
-          <p class="book__intro">Choose what you'd like us to book, pay once, and we book it all for you: your flights straight away, then each hotel, restaurant table and entrance ticket, with every confirmation sent to you.</p>
-        </div>
-        <ol class="book__steps" data-book-steps aria-label="Booking steps"></ol>
-      </div>
-      <div data-book-body></div>
     </section>
 
     <div class="notes">
@@ -514,13 +531,14 @@ const INTEREST_ICONS: Record<Interest, [string, string]> = {
     gap: var(--space-2);
     font-size: var(--text-xs);
     font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+    letter-spacing: 0.01em;
+    text-transform: none;
   }
   .qnav__tag {
     padding: 2px 10px;
     border-radius: var(--radius-pill);
-    background: var(--color-saffron);
+    background: var(--color-button);
+    color: var(--color-forest); /* AA contrast on brass */
   }
   .qnav__tag--soft {
     background: rgb(255 255 255 / 0.14);
@@ -642,7 +660,7 @@ const INTEREST_ICONS: Record<Interest, [string, string]> = {
   .q__num {
     font-family: var(--mono);
     font-size: 0.8rem;
-    letter-spacing: 0.18em;
+    letter-spacing: 0.01em;
     color: var(--q-muted);
   }
   .q__title {
@@ -836,8 +854,9 @@ const INTEREST_ICONS: Record<Interest, [string, string]> = {
     border-radius: 4px;
   }
   .choice:has(input:checked) .tick {
-    border-color: var(--color-saffron);
-    background: var(--color-saffron);
+    border-color: var(--color-forest);
+    background: var(--color-button);
+    color: var(--color-forest); /* AA contrast on brass */
   }
   .choice:has(input:checked) .tick::after {
     content: "";
@@ -980,8 +999,8 @@ const INTEREST_ICONS: Record<Interest, [string, string]> = {
   }
   .qwrap .pill[aria-pressed="true"] {
     border-color: var(--color-saffron);
-    background: var(--color-saffron);
-    color: var(--color-white);
+    background: var(--color-button);
+    color: var(--color-forest); /* AA contrast on brass */
   }
   .date {
     display: flex;
@@ -1070,8 +1089,8 @@ const INTEREST_ICONS: Record<Interest, [string, string]> = {
     color: var(--color-white);
   }
   .saved__title {
-    font-family: var(--font-display);
-    font-weight: 400;
+    font-family: var(--font-body);
+    font-weight: 700;
     font-size: var(--text-lg);
   }
   .saved__list {
@@ -1133,8 +1152,9 @@ const INTEREST_ICONS: Record<Interest, [string, string]> = {
     cursor: pointer;
   }
   .saved :global(.sv__btn--open) {
-    border-color: var(--color-saffron);
-    background: var(--color-saffron);
+    border-color: transparent; /* gold, no dark edge */
+    background: var(--color-button);
+    color: var(--color-forest); /* AA contrast on brass */
   }
   .saved :global(.sv__btn:hover) {
     background: rgb(255 255 255 / 0.12);
@@ -1201,8 +1221,8 @@ const INTEREST_ICONS: Record<Interest, [string, string]> = {
   .pillbtn--primary {
     min-width: 9rem;
     border: 0;
-    background: var(--color-saffron);
-    color: var(--color-white);
+    background: var(--color-button);
+    color: var(--color-forest); /* AA contrast on brass */
   }
   .pillbtn--primary:hover {
     background: var(--color-saffron-dark);
@@ -1261,8 +1281,8 @@ const INTEREST_ICONS: Record<Interest, [string, string]> = {
     background: rgb(255 255 255 / 0.12);
   }
   .results__title {
-    font-family: var(--font-display);
-    font-weight: 400;
+    font-family: var(--font-body);
+    font-weight: 700;
     font-size: var(--text-xl);
   }
   .results__title:focus {
@@ -1344,7 +1364,7 @@ const INTEREST_ICONS: Record<Interest, [string, string]> = {
     transform: translateY(-50%) rotate(45deg);
   }
   .refine__title {
-    font-family: var(--font-display);
+    font-family: var(--font-body);
     font-size: var(--text-md);
   }
   .refine__hint {
@@ -1398,7 +1418,7 @@ const INTEREST_ICONS: Record<Interest, [string, string]> = {
     font-weight: 600;
   }
   .refine__days output {
-    font-family: var(--font-display);
+    font-family: var(--font-body);
     font-size: var(--text-xl);
   }
   .round--sm {
@@ -1524,8 +1544,8 @@ const INTEREST_ICONS: Record<Interest, [string, string]> = {
     backdrop-filter: blur(10px);
     font-size: var(--text-xs);
     font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    letter-spacing: 0.01em;
+    text-transform: none;
   }
   .results :global(.opt__letter .dot) {
     margin: 0;
@@ -1547,11 +1567,12 @@ const INTEREST_ICONS: Record<Interest, [string, string]> = {
     font-weight: 700;
   }
   .options :global(.badge--chosen) {
-    background: var(--color-saffron);
-    color: var(--color-white);
+    background: var(--color-button);
+    color: var(--color-forest); /* AA contrast */
   }
   .options :global(.opt__body) {
     display: grid;
+    grid-template-columns: minmax(0, 1fr); /* never wider than the card */
     gap: var(--space-2);
     padding: var(--space-5);
     border: 1px solid rgb(143 201 169 / 0.22);
@@ -1583,7 +1604,7 @@ const INTEREST_ICONS: Record<Interest, [string, string]> = {
     font-weight: 700;
   }
   .options :global(.opt__title) {
-    font-family: var(--font-display);
+    font-family: var(--font-body);
     font-size: clamp(1.6rem, 2.2vw, 2rem);
     line-height: 1.05;
   }
@@ -1620,11 +1641,14 @@ const INTEREST_ICONS: Record<Interest, [string, string]> = {
   .options :global(.opt__stats strong) {
     color: var(--color-white);
   }
+  /* Price + "View plan" side by side; on a narrow card the button moves
+     under the price instead of being pushed out of the card */
   .options :global(.opt__foot) {
     display: flex;
+    flex-wrap: wrap;
     align-items: flex-end;
     justify-content: space-between;
-    gap: var(--space-2);
+    gap: var(--space-3) var(--space-2);
     margin-top: var(--space-2);
     padding-top: var(--space-3);
     border-top: 1px solid rgb(255 255 255 / 0.2);
@@ -1633,6 +1657,7 @@ const INTEREST_ICONS: Record<Interest, [string, string]> = {
     font-size: var(--text-lg);
     font-weight: 700;
     line-height: 1;
+    white-space: nowrap;
   }
   .options :global(.opt__cost small) {
     display: block;
@@ -1644,22 +1669,28 @@ const INTEREST_ICONS: Record<Interest, [string, string]> = {
   .options :global(.opt__go) {
     display: inline-flex;
     flex: none;
+    margin-left: auto; /* stays on the right, also when it wraps */
+    white-space: nowrap;
     align-items: center;
     gap: 6px;
     min-height: 38px;
     padding: 0 0.9rem;
     border-radius: var(--radius-pill);
-    background: rgb(255 255 255 / 0.14);
+    /* The same flat brass as every main button (WCAG AA) */
+    background: var(--color-button);
+    border: 1.5px solid transparent; /* no dark edge; same size */
+    color: var(--color-forest);
     font-size: var(--text-xs);
     font-weight: 700;
     transition:
       background 0.25s ease,
-      gap 0.25s ease;
+      color 0.25s ease;
   }
   .options :global(.opt:hover .opt__go),
   .options :global(.opt:focus-visible .opt__go) {
-    gap: 10px;
-    background: var(--color-saffron);
+    background: var(--color-forest); /* forest on hover, like every main button */
+    border-color: var(--color-linen);
+    color: var(--color-linen);
   }
 
   /* ----- One plan open: big header ----- */
@@ -1746,18 +1777,36 @@ const INTEREST_ICONS: Record<Interest, [string, string]> = {
   .results :global(.phero__back:hover) {
     background: rgb(255 255 255 / 0.28);
   }
+  /* Plan switch: equal-width buttons and one white highlight (the pill)
+     that slides to the chosen plan (see the "swap" transition below) */
   .results :global(.phero__switch) {
+    --btn: 3.6rem;
+    position: relative;
     display: flex;
     gap: 2px;
     padding: 4px;
   }
+  .results :global(.phero__pill) {
+    position: absolute;
+    top: 4px;
+    bottom: 4px;
+    left: calc(4px + var(--i, 0) * (var(--btn) + 2px));
+    width: var(--btn);
+    border-radius: var(--radius-pill);
+    background: var(--color-white);
+    /* Slides from the old plan to the new one (switchPlan in scripts/plan/index.ts);
+       it stays under the letters, so A and B are always readable */
+    transition: left 0.45s cubic-bezier(0.65, 0, 0.35, 1);
+  }
   .results :global(.phero__switch button) {
+    position: relative; /* above the pill */
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 6px;
-    min-width: 44px;
+    width: var(--btn);
     min-height: 38px;
-    padding: 0 0.75rem;
+    padding: 0;
     border: 0;
     border-radius: var(--radius-pill);
     background: transparent;
@@ -1772,7 +1821,7 @@ const INTEREST_ICONS: Record<Interest, [string, string]> = {
     background: rgb(255 255 255 / 0.16);
   }
   .results :global(.phero__switch button[aria-pressed="true"]) {
-    background: var(--color-white);
+    background: transparent; /* the pill is the highlight */
     color: var(--color-ink);
   }
   .results :global(.phero__body) {
@@ -1786,15 +1835,15 @@ const INTEREST_ICONS: Record<Interest, [string, string]> = {
     gap: 8px;
     font-size: var(--text-xs);
     font-weight: 700;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
+    letter-spacing: 0.01em;
+    text-transform: none;
   }
   .results :global(.phero__kicker .dot) {
     margin: 0;
   }
   .results :global(.phero__title) {
-    font-family: var(--font-display);
-    font-weight: 400;
+    font-family: var(--font-body);
+    font-weight: 700;
     font-size: clamp(2.4rem, 4.2vw, 4rem);
     line-height: 0.98;
   }
@@ -1834,8 +1883,8 @@ const INTEREST_ICONS: Record<Interest, [string, string]> = {
     gap: 6px;
     font-size: 0.72rem;
     font-weight: 600;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
+    letter-spacing: 0.01em;
+    text-transform: none;
     color: rgb(255 255 255 / 0.75);
   }
   .results :global(.phero__stats dd) {
@@ -1868,26 +1917,33 @@ const INTEREST_ICONS: Record<Interest, [string, string]> = {
     line-height: 1.2;
     text-decoration: none;
     padding: 0 1.4rem;
-    border: 1px solid var(--color-saffron);
+    border: 1.5px solid transparent; /* no dark edge; same size */
     border-radius: var(--radius-pill);
-    background: var(--color-saffron);
-    color: var(--color-white);
+    background: var(--color-button); /* same flat brass as every main button */
+    color: var(--color-forest);
     font-weight: 700;
     cursor: pointer;
     transition:
-      filter 0.2s ease,
-      background 0.2s ease;
+      background 0.2s ease,
+      color 0.2s ease;
   }
   .results :global(.phero__btn:hover) {
-    filter: brightness(1.08);
+    background: var(--color-forest);
+    border-color: var(--color-linen);
+    color: var(--color-linen);
   }
+  /* See-through buttons on the dark photo: white text and edge
+     (not the gold buttons' dark text, which would vanish here) */
   .results :global(.phero__btn--ghost) {
     border-color: rgb(255 255 255 / 0.6);
     background: rgb(255 255 255 / 0.08);
+    color: var(--color-white);
     backdrop-filter: blur(10px);
   }
   .results :global(.phero__btn--ghost:hover) {
+    border-color: rgb(255 255 255 / 0.85);
     background: rgb(255 255 255 / 0.2);
+    color: var(--color-white);
   }
 
   /* Overview shows the cards; an open plan shows only itself */
@@ -1975,25 +2031,30 @@ const INTEREST_ICONS: Record<Interest, [string, string]> = {
     min-height: 100%;
     overflow: hidden;
     border-radius: 28px;
-    background: #dcebf0;
-    color: var(--color-ink);
-    box-shadow: 0 30px 60px -36px rgb(0 0 0 / 0.8);
+    /* Journey map: the sea is the dark forest panel (like the Flights block),
+       the country bright linen, the neighbours faint; colours from the site's
+       palette only, plus each plan's own colour for its route */
+    /* A milk card; the map sits in it as a deep forest panel (the sea),
+       so the bright country stands out against it */
+    background: var(--color-linen);
+    color: var(--color-forest);
+    box-shadow: 0 30px 60px -36px rgb(0 0 0 / 0.6);
   }
   .routemap__svg {
     position: absolute;
     inset: var(--space-4) var(--space-4) 6.5rem;
     width: calc(100% - var(--space-4) * 2);
     height: calc(100% - var(--space-4) - 6.5rem);
+    background: var(--color-forest);
+    border-radius: 18px;
   }
   .routemap__legend {
     position: absolute;
     right: var(--space-3);
     bottom: var(--space-3);
     left: var(--space-3);
-    padding: var(--space-3) var(--space-4);
-    border-radius: 18px;
-    background: rgb(255 255 255 / 0.9);
-    backdrop-filter: blur(10px);
+    padding: var(--space-3) var(--space-2) var(--space-2);
+    border-top: 1px solid rgb(30 51 40 / 0.16); /* quiet text on the panel, no box */
   }
   /* The days: a light band across the page that fades in and out of the green */
   .results__body {
@@ -2014,24 +2075,20 @@ const INTEREST_ICONS: Record<Interest, [string, string]> = {
   }
   .plan :global(.days__title) {
     margin-bottom: var(--space-5);
-    font-family: var(--font-display);
-    font-weight: 400;
+    font-family: var(--font-body);
+    font-weight: 700;
     font-size: var(--text-xl);
   }
-  .plan :global(.days__title span) {
-    margin-left: var(--space-2);
-    font-family: var(--font-body);
-    font-size: var(--text-sm);
-    color: var(--color-ink-muted);
-  }
+  /* Three clear levels: the trip's country (linen), its neighbours (a
+     lighter green), the sea (deep forest) */
   .routemap__near {
-    fill: #efe9dc;
-    stroke: #fff;
+    fill: rgb(245 240 230 / 0.26);
+    stroke: rgb(255 255 255 / 0.32);
     stroke-width: 0.8;
   }
   .routemap__land {
-    fill: #c9dcc5;
-    stroke: var(--color-pond-deep);
+    fill: var(--color-linen); /* the country of the trip */
+    stroke: rgb(30 51 40 / 0.35);
     stroke-width: 1;
     stroke-linejoin: round;
   }
@@ -2050,20 +2107,21 @@ const INTEREST_ICONS: Record<Interest, [string, string]> = {
   .routemap :global(.route-line) {
     fill: none;
     stroke: var(--acc);
-    stroke-width: 2.5;
-    stroke-dasharray: 6 5;
+    stroke-width: 4;
+    stroke-dasharray: 10 8;
     stroke-linecap: round;
-    animation: dash 1.2s linear infinite;
   }
+  /* Marks and lettering are drawn in map units (the map is 640 wide but shown
+     at ~400px), sized so they read at about the same size in every country */
   .routemap :global(.pin circle) {
-    fill: var(--color-pond-deep);
-    stroke: #fff;
-    stroke-width: 2;
+    fill: var(--color-forest);
+    stroke: var(--color-white);
+    stroke-width: 3;
     transition: fill 0.15s ease;
   }
   .routemap :global(.pin text) {
-    fill: #fff;
-    font-size: 11px;
+    fill: var(--color-white);
+    font-size: 18px;
     font-weight: 700;
     text-anchor: middle;
     dominant-baseline: central;
@@ -2072,23 +2130,28 @@ const INTEREST_ICONS: Record<Interest, [string, string]> = {
   .routemap :global(.pin.is-lit circle) {
     fill: var(--acc);
   }
+  /* Arrival city: a white dot in a forest ring */
   .routemap :global(.pin-home) {
-    fill: #c8102e;
-    stroke: #fff;
-    stroke-width: 2.5;
+    fill: var(--color-white);
+    stroke: var(--color-forest);
+    stroke-width: 4.5;
   }
+  /* Checked hotels and restaurants: small brass squares */
   .routemap :global(.pin-spot) {
-    fill: var(--color-jade);
-    stroke: var(--color-pond-deep);
-    stroke-width: 1.5;
+    fill: var(--color-brass-light);
+    stroke: var(--color-forest);
+    stroke-width: 1.8;
   }
+  /* The arrival city's name: quiet, one weight, a thin linen halo so it
+     reads over the land and over the dark sea */
   .routemap :global(.pin-label) {
-    fill: var(--color-ink);
-    font-size: 11px;
+    fill: var(--color-forest);
+    font-size: 17px;
     font-weight: 600;
+    dominant-baseline: central;
     paint-order: stroke;
-    stroke: #fff;
-    stroke-width: 3px;
+    stroke: var(--color-linen);
+    stroke-width: 3.5px; /* the halo */
     stroke-linejoin: round;
   }
   .routemap__key {
@@ -2099,7 +2162,8 @@ const INTEREST_ICONS: Record<Interest, [string, string]> = {
     padding: 0;
     list-style: none;
     font-size: var(--text-xs);
-    color: var(--color-ink-muted);
+    font-weight: 500;
+    color: var(--color-forest);
   }
   .routemap__key li {
     display: inline-flex;
@@ -2114,27 +2178,28 @@ const INTEREST_ICONS: Record<Interest, [string, string]> = {
     border-radius: 50%;
     font-size: 9px;
     font-weight: 700;
-    color: #fff;
+    color: var(--color-white);
   }
+  /* Legend keys match the marks on the map */
   .k--stop {
-    background: var(--color-pond-deep);
+    background: var(--color-forest);
+    box-shadow: 0 0 0 1.5px var(--color-forest);
   }
   .k--home {
-    background: #c8102e;
+    background: var(--color-white);
+    box-shadow: inset 0 0 0 3px var(--color-forest);
   }
   .k--spot {
-    background: var(--color-jade);
-    border: 1.5px solid var(--color-pond-deep);
+    border-radius: 3px;
+    background: var(--color-brass-light);
+    box-shadow: inset 0 0 0 1.5px var(--color-forest);
   }
+  /* Fine print, set apart from the key */
   .routemap__note {
-    margin-top: var(--space-2);
+    margin-top: var(--space-3);
     font-size: var(--text-xs);
-    color: var(--color-ink-muted);
-  }
-  @keyframes dash {
-    to {
-      stroke-dashoffset: -22;
-    }
+    line-height: 1.5;
+    color: rgb(30 51 40 / 0.75);
   }
 
   /* =============================================================
@@ -2164,13 +2229,13 @@ const INTEREST_ICONS: Record<Interest, [string, string]> = {
   .plan :global(.day__date) {
     font-size: var(--text-xs);
     font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    letter-spacing: 0.01em;
+    text-transform: none;
     color: var(--color-saffron-dark);
   }
   .plan :global(.day__title) {
-    font-family: var(--font-display);
-    font-weight: 400;
+    font-family: var(--font-body);
+    font-weight: 700;
     font-size: clamp(1.8rem, 3vw, 2.4rem);
     line-height: 1.1;
   }
@@ -2222,9 +2287,13 @@ const INTEREST_ICONS: Record<Interest, [string, string]> = {
     letter-spacing: 0.03em;
     vertical-align: 0.1em;
   }
+  /* "official": a quiet note beside the price, no highlight; it takes the
+     colour of the text around it (light cards and the dark budget table) */
   :global(.official) {
-    background: #dff0e6 !important;
-    color: #1f5b3d !important;
+    padding: 0 !important;
+    background: none !important;
+    color: inherit !important;
+    opacity: 0.7;
   }
 
   /* A place to visit */
@@ -2256,7 +2325,7 @@ const INTEREST_ICONS: Record<Interest, [string, string]> = {
     place-items: center;
     background: linear-gradient(135deg, var(--color-pond-soft), var(--color-pond-deep));
     color: var(--color-white);
-    font-family: var(--font-display);
+    font-family: var(--font-body);
     font-size: 2rem;
   }
   .plan :global(.stop__photo) {
@@ -2265,21 +2334,6 @@ const INTEREST_ICONS: Record<Interest, [string, string]> = {
     object-fit: cover;
     border-radius: 10px;
     transition: box-shadow 0.2s ease;
-  }
-  .plan :global(.stop__num) {
-    position: absolute;
-    top: 6px;
-    left: 6px;
-    display: grid;
-    place-items: center;
-    width: 24px;
-    height: 24px;
-    border-radius: 50%;
-    background: var(--color-pond-deep);
-    color: #fff;
-    font-size: 12px;
-    font-weight: 700;
-    box-shadow: 0 0 0 2px #fff;
   }
   .plan :global(.stop__play) {
     position: absolute;
@@ -2298,14 +2352,14 @@ const INTEREST_ICONS: Record<Interest, [string, string]> = {
   .plan :global(.stop__kicker) {
     font-size: var(--text-xs);
     font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+    letter-spacing: 0.01em;
+    text-transform: none;
     color: var(--color-ink-muted);
   }
   .plan :global(.stop__name) {
     margin-top: 2px;
-    font-family: var(--font-display);
-    font-weight: 400;
+    font-family: var(--font-body);
+    font-weight: 700;
     font-size: var(--text-lg);
     line-height: 1.15;
   }
@@ -2366,8 +2420,8 @@ const INTEREST_ICONS: Record<Interest, [string, string]> = {
       color 0.15s ease;
   }
   :global(.change:hover) {
-    background: var(--color-saffron);
-    color: var(--color-white);
+    background: var(--color-button);
+    color: var(--color-forest); /* AA contrast on brass */
   }
   :global(.change--small) {
     min-height: 34px;
@@ -2436,8 +2490,8 @@ const INTEREST_ICONS: Record<Interest, [string, string]> = {
   .plan :global(.facts--row dt) {
     margin-bottom: 4px;
     font-size: 0.72rem;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    letter-spacing: 0.01em;
+    text-transform: none;
     color: var(--color-ink-muted);
   }
   .plan :global(.facts ul) {
@@ -2544,8 +2598,8 @@ const INTEREST_ICONS: Record<Interest, [string, string]> = {
     backdrop-filter: blur(10px);
     font-size: 0.7rem;
     font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    letter-spacing: 0.01em;
+    text-transform: none;
   }
   .plan :global(.vid__play),
   .plan :global(.vid__text) {
@@ -2561,7 +2615,8 @@ const INTEREST_ICONS: Record<Interest, [string, string]> = {
     height: 68px;
     padding-left: 5px;
     border-radius: 50%;
-    background: var(--color-saffron);
+    background: var(--color-button);
+    color: var(--color-forest); /* AA contrast on brass */
     font-size: 1.5rem;
     box-shadow:
       0 0 0 8px rgb(255 255 255 / 0.22),
@@ -2592,7 +2647,7 @@ const INTEREST_ICONS: Record<Interest, [string, string]> = {
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
     color: var(--color-white);
-    font-family: var(--font-display);
+    font-family: var(--font-body);
     font-size: var(--text-md);
     font-weight: 400;
     text-shadow: 0 1px 10px rgb(0 0 0 / 0.5);
@@ -2629,8 +2684,8 @@ const INTEREST_ICONS: Record<Interest, [string, string]> = {
     margin-bottom: var(--space-1);
     font-size: var(--text-xs);
     font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+    letter-spacing: 0.01em;
+    text-transform: none;
     color: var(--color-ink-muted);
   }
   .plan :global(.menu li strong) {
@@ -2673,15 +2728,15 @@ const INTEREST_ICONS: Record<Interest, [string, string]> = {
   .plan :global(.extra .facts dt) {
     margin-top: var(--space-2);
     font-size: 0.72rem;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    letter-spacing: 0.01em;
+    text-transform: none;
     color: var(--color-ink-muted);
   }
   .plan :global(.extra__label) {
     font-size: var(--text-xs);
     font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+    letter-spacing: 0.01em;
+    text-transform: none;
     color: var(--color-ink-muted);
   }
   .plan :global(.extra__name) {
@@ -2694,8 +2749,8 @@ const INTEREST_ICONS: Record<Interest, [string, string]> = {
     height: 12rem;
   }
   .plan :global(.extra--full .extra__name) {
-    font-family: var(--font-display);
-    font-weight: 400;
+    font-family: var(--font-body);
+    font-weight: 700;
     font-size: var(--text-lg);
   }
   .plan :global(.extra__photo) {
@@ -2735,8 +2790,8 @@ const INTEREST_ICONS: Record<Interest, [string, string]> = {
     color: var(--color-ink);
   }
   .budget__title {
-    font-family: var(--font-display);
-    font-weight: 400;
+    font-family: var(--font-body);
+    font-weight: 700;
     font-size: var(--text-lg);
   }
   :global(.table-wrap) {
@@ -2763,7 +2818,7 @@ const INTEREST_ICONS: Record<Interest, [string, string]> = {
   .budget :global(thead th) {
     font-size: var(--text-xs);
     letter-spacing: 0.04em;
-    text-transform: uppercase;
+    text-transform: none;
     color: var(--color-ink-muted);
   }
   .budget :global(tfoot td) {
@@ -2825,13 +2880,13 @@ const INTEREST_ICONS: Record<Interest, [string, string]> = {
   .chooser :global(.ch-kicker) {
     font-size: var(--text-xs);
     font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+    letter-spacing: 0.01em;
+    text-transform: none;
     color: var(--color-ink-muted);
   }
   .chooser :global(.ch-title) {
-    font-family: var(--font-display);
-    font-weight: 400;
+    font-family: var(--font-body);
+    font-weight: 700;
     font-size: var(--text-xl);
   }
   .chooser :global(.ch-current) {
@@ -2917,8 +2972,8 @@ const INTEREST_ICONS: Record<Interest, [string, string]> = {
     border-radius: 10px;
   }
   .chooser :global(.alt__name) {
-    font-family: var(--font-display);
-    font-weight: 400;
+    font-family: var(--font-body);
+    font-weight: 700;
     font-size: var(--text-md);
   }
   .chooser :global(.alt__why) {
@@ -3140,6 +3195,11 @@ const INTEREST_ICONS: Record<Interest, [string, string]> = {
     animation-duration: 0.75s;
     animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1);
   }
+  /* The photo keeps its rounded card corners while it moves and resizes */
+  ::view-transition-group(plan-media) {
+    overflow: clip;
+    border-radius: 24px;
+  }
   ::view-transition-old(plan-media),
   ::view-transition-new(plan-media) {
     width: 100%;
@@ -3160,6 +3220,78 @@ const INTEREST_ICONS: Record<Interest, [string, string]> = {
   html[data-plan-vt="close"]::view-transition-new(root) {
     animation: plan-vt-in 0.45s 0.3s ease both;
   }
+  /* After switching plan: the details slide up and fade in one after another,
+     following the photo and title (class added by switchPlan in scripts/plan/index.ts) */
+  .phero.is-swapped :is(.phero__blurb, .phero__route, .phero__stats > div, .phero__buttons > *) {
+    animation: phero-in 0.35s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+  .phero.is-swapped .phero__blurb { animation-delay: 0.06s; }
+  .phero.is-swapped .phero__route { animation-delay: 0.09s; }
+  .phero.is-swapped .phero__stats > div:nth-child(1) { animation-delay: 0.12s; }
+  .phero.is-swapped .phero__stats > div:nth-child(2) { animation-delay: 0.14s; }
+  .phero.is-swapped .phero__stats > div:nth-child(3) { animation-delay: 0.16s; }
+  .phero.is-swapped .phero__stats > div:nth-child(4) { animation-delay: 0.18s; }
+  .phero.is-swapped .phero__buttons > * { animation-delay: 0.2s; }
+  @keyframes phero-in {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+  }
+
+  /* Switching plan (A, B…): the old plan fades away on top while the new
+     one builds in. The title lifts out and the new title rises in (no
+     stretching between titles of different lengths), the photo settles
+     with a slight zoom, and the details follow in order (.is-swapped). */
+  html[data-plan-vt="swap"]::view-transition-old(root) {
+    animation: plan-vt-fade-out 0.16s ease both;
+  }
+  html[data-plan-vt="swap"]::view-transition-new(root) {
+    animation: none;
+  }
+  html[data-plan-vt="swap"]::view-transition-group(plan-title) {
+    animation: none;
+  }
+  html[data-plan-vt="swap"]::view-transition-old(plan-title) {
+    animation: plan-title-out 0.2s cubic-bezier(0.4, 0, 1, 1) both;
+  }
+  html[data-plan-vt="swap"]::view-transition-new(plan-title) {
+    animation: plan-title-in 0.4s 0.04s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+  html[data-plan-vt="swap"]::view-transition-old(plan-media) {
+    animation: plan-vt-fade-out 0.4s ease both;
+  }
+  html[data-plan-vt="swap"]::view-transition-new(plan-media) {
+    animation: plan-media-in 0.55s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+  @keyframes plan-title-out {
+    to {
+      opacity: 0;
+      transform: translateY(-14px);
+    }
+  }
+  @keyframes plan-title-in {
+    from {
+      opacity: 0;
+      transform: translateY(18px);
+    }
+  }
+  @keyframes plan-media-in {
+    from {
+      opacity: 0;
+      transform: scale(1.05);
+    }
+  }
+  @keyframes plan-vt-fade-out {
+    to {
+      opacity: 0;
+    }
+  }
+  @keyframes plan-vt-fade-in {
+    from {
+      opacity: 0;
+    }
+  }
   @keyframes plan-vt-out {
     to {
       opacity: 0;
@@ -3174,876 +3306,6 @@ const INTEREST_ICONS: Record<Interest, [string, string]> = {
   }
 </style>
 
-<style is:global>
-  /* =============================================================
-     BOOK THIS TRIP (rendered by scripts/plan/book.ts)
-     ============================================================= */
-  .book {
-    margin-top: var(--space-7);
-    padding: var(--space-6);
-    border-radius: 28px;
-    background: var(--color-pond-deep);
-    color: var(--color-white);
-    box-shadow: 0 30px 60px -36px rgb(0 0 0 / 0.8);
-    scroll-margin-top: var(--space-4);
-  }
-  .book__head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: var(--space-4) var(--space-6);
-    margin-bottom: var(--space-5);
-  }
-  .book__kicker,
-  .booked__kicker {
-    font-size: var(--text-xs);
-    font-weight: 700;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    color: var(--color-saffron);
-  }
-  .book__title {
-    font-family: var(--font-display);
-    font-weight: 400;
-    font-size: clamp(1.9rem, 3.4vw, 2.8rem);
-    line-height: 1.05;
-  }
-  .book__intro {
-    max-width: 34rem;
-    margin-top: var(--space-2);
-    color: rgb(251 248 242 / 0.85);
-  }
-  .book__steps {
-    display: flex;
-    gap: var(--space-2);
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  .book__steps li {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 0.4rem 0.9rem 0.4rem 0.45rem;
-    border-radius: var(--radius-pill);
-    background: rgb(255 255 255 / 0.08);
-    color: rgb(255 255 255 / 0.7);
-    font-size: var(--text-sm);
-    font-weight: 600;
-  }
-  .book__steps span {
-    display: grid;
-    place-items: center;
-    width: 26px;
-    height: 26px;
-    border-radius: 50%;
-    background: rgb(255 255 255 / 0.14);
-    font-size: 0.8rem;
-  }
-  .book__steps li[aria-current="step"] {
-    background: var(--color-white);
-    color: var(--color-ink);
-  }
-  .book__steps li[aria-current="step"] span,
-  .book__steps li.is-done span {
-    background: var(--color-saffron);
-    color: var(--color-white);
-  }
-
-  /* Fields */
-  .bk-search {
-    display: grid;
-    grid-template-columns: repeat(12, minmax(0, 1fr));
-    gap: var(--space-3);
-    align-items: end;
-    padding: var(--space-4);
-    border-radius: 20px;
-    background: rgb(255 255 255 / 0.07);
-  }
-  .bk-search .bk-field--place {
-    grid-column: span 3;
-  }
-  .bk-search .bk-field {
-    grid-column: span 2;
-  }
-  .bk-search .bk-field--place {
-    grid-column: span 3;
-  }
-  .bk-search .bk-btn--big {
-    grid-column: span 12;
-  }
-  .bk-field {
-    position: relative;
-    display: grid;
-    gap: 6px;
-    min-width: 0;
-  }
-  .bk-field label {
-    font-size: 0.72rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: rgb(255 255 255 / 0.75);
-  }
-  .bk-field input,
-  .bk-field select,
-  .bk-ages select {
-    width: 100%;
-    min-height: 48px;
-    padding: 0 0.85rem;
-    border: 1px solid transparent;
-    border-radius: 12px;
-    background: var(--color-white);
-    color: var(--color-ink);
-    font: inherit;
-  }
-  .bk-field input:focus-visible,
-  .bk-field select:focus-visible {
-    outline: none;
-    border-color: var(--color-saffron);
-    box-shadow: 0 0 0 3px rgb(217 138 31 / 0.4);
-  }
-  .bk-ages {
-    grid-column: 1 / -1;
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-3);
-    font-size: var(--text-sm);
-  }
-  .bk-ages label {
-    display: grid;
-    gap: 4px;
-  }
-  .bk-ages select {
-    width: 6rem;
-  }
-  .bk-sugg {
-    position: absolute;
-    top: 100%;
-    left: 0;
-    right: 0;
-    z-index: 5;
-    margin: 6px 0 0;
-    padding: 6px;
-    border-radius: 14px;
-    background: var(--color-white);
-    color: var(--color-ink);
-    list-style: none;
-    box-shadow: 0 20px 40px -18px rgb(0 0 0 / 0.6);
-  }
-  .bk-sugg li {
-    display: grid;
-    padding: 0.55rem 0.7rem;
-    border-radius: 10px;
-    cursor: pointer;
-  }
-  .bk-sugg li span {
-    font-size: var(--text-xs);
-    color: var(--color-ink-muted);
-  }
-  .bk-sugg li:hover,
-  .bk-sugg li[aria-selected="true"] {
-    background: #f3efe5;
-  }
-  .bk-sugg__none {
-    color: var(--color-ink-muted);
-    cursor: default !important;
-  }
-
-  /* Buttons */
-  .bk-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    min-height: 44px;
-    padding: 0 1.2rem;
-    border: 0;
-    border-radius: var(--radius-pill);
-    background: var(--color-saffron);
-    color: var(--color-white);
-    font: inherit;
-    font-weight: 700;
-    cursor: pointer;
-    transition: filter 0.2s ease;
-  }
-  .bk-btn:hover {
-    filter: brightness(1.08);
-  }
-  .bk-btn:disabled {
-    opacity: 0.65;
-    cursor: progress;
-  }
-  .bk-btn--big {
-    min-height: 54px;
-    font-size: var(--text-md);
-  }
-  .bk-link {
-    margin-top: var(--space-3);
-    padding: 0;
-    border: 0;
-    background: none;
-    color: rgb(255 255 255 / 0.85);
-    font: inherit;
-    font-weight: 600;
-    text-decoration: underline;
-    cursor: pointer;
-  }
-  .bk-status {
-    margin-bottom: var(--space-4);
-    padding: var(--space-3) var(--space-4);
-    border-radius: 14px;
-    background: #fde7d6;
-    color: #8a3b12;
-    font-weight: 600;
-  }
-  .bk-small {
-    margin-top: var(--space-2);
-    font-size: var(--text-xs);
-    color: rgb(255 255 255 / 0.72);
-  }
-
-  /* Results */
-  .bk-results__bar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-3);
-    margin: var(--space-5) 0 var(--space-3);
-    scroll-margin-top: var(--space-4);
-  }
-  .bk-sort {
-    display: flex;
-    gap: 2px;
-    padding: 4px;
-    border-radius: var(--radius-pill);
-    background: rgb(255 255 255 / 0.1);
-  }
-  .bk-sort button {
-    min-height: 36px;
-    padding: 0 1rem;
-    border: 0;
-    border-radius: var(--radius-pill);
-    background: none;
-    color: var(--color-white);
-    font: inherit;
-    font-weight: 600;
-    cursor: pointer;
-  }
-  .bk-sort button[aria-pressed="true"] {
-    background: var(--color-white);
-    color: var(--color-ink);
-  }
-  .bk-offers {
-    display: grid;
-    gap: var(--space-3);
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  .bk-offer {
-    display: grid;
-    grid-template-columns: 11rem minmax(0, 1fr) 12rem;
-    align-items: center;
-    gap: var(--space-4) var(--space-5);
-    padding: var(--space-4) var(--space-5);
-    border-radius: 20px;
-    background: var(--color-sandstone);
-    color: var(--color-ink);
-    transition: transform 0.25s ease, box-shadow 0.25s ease;
-  }
-  .bk-offer:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 18px 36px -24px rgb(0 0 0 / 0.7);
-  }
-  .bk-offer.is-chosen {
-    box-shadow: 0 0 0 3px var(--color-saffron);
-  }
-  .bk-offer__air {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    font-weight: 700;
-  }
-  .bk-offer__air img,
-  .bk-logo {
-    flex: none;
-    width: 36px;
-    height: 36px;
-    border-radius: 8px;
-    object-fit: contain;
-  }
-  .bk-logo {
-    display: grid;
-    place-items: center;
-    background: var(--color-pond-deep);
-    color: var(--color-white);
-  }
-  .bk-offer__slices {
-    display: grid;
-    gap: var(--space-3);
-  }
-  .bk-slice__label {
-    font-size: 0.72rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--color-ink-muted);
-  }
-  .bk-slice__row {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    align-items: center;
-    gap: var(--space-3);
-  }
-  .bk-time {
-    display: grid;
-    line-height: 1.1;
-  }
-  .bk-time strong {
-    font-size: var(--text-lg);
-  }
-  .bk-time sup {
-    margin-left: 2px;
-    font-size: 0.7rem;
-    color: var(--color-saffron-dark);
-  }
-  .bk-time span {
-    font-size: var(--text-xs);
-    font-weight: 600;
-    color: var(--color-ink-muted);
-  }
-  .bk-line {
-    display: grid;
-    justify-items: center;
-    gap: 3px;
-    font-size: 0.72rem;
-    color: var(--color-ink-muted);
-    text-align: center;
-  }
-  .bk-line i {
-    position: relative;
-    width: 100%;
-    height: 2px;
-    background: var(--color-line);
-  }
-  .bk-line i::after {
-    content: "✈";
-    position: absolute;
-    top: 50%;
-    right: -2px;
-    transform: translateY(-55%);
-    font-size: 0.8rem;
-    font-style: normal;
-    color: var(--color-pond-deep);
-  }
-  .bk-offer__buy {
-    display: grid;
-    justify-items: end;
-    gap: 2px;
-    text-align: right;
-  }
-  .bk-offer__buy .bk-small {
-    margin: 0 0 var(--space-2);
-    color: var(--color-ink-muted);
-  }
-  .bk-price {
-    font-size: var(--text-xl);
-    font-weight: 700;
-    line-height: 1;
-  }
-
-  /* Travellers */
-  .bk-people {
-    display: grid;
-    gap: var(--space-4);
-    margin-top: var(--space-5);
-  }
-  .bk-person {
-    display: grid;
-    grid-template-columns: 7rem repeat(2, minmax(0, 1fr)) 10rem 10rem;
-    gap: var(--space-3);
-    margin: 0;
-    padding: var(--space-4);
-    border: 0;
-    border-radius: 20px;
-    background: rgb(255 255 255 / 0.07);
-  }
-  .bk-person--lead {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .bk-person:last-of-type {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .bk-person legend {
-    float: left;
-    grid-column: 1 / -1;
-    width: 100%;
-    margin-bottom: var(--space-1);
-    font-family: var(--font-display);
-    font-size: var(--text-md);
-  }
-  .bk-person legend span {
-    margin-left: var(--space-2);
-    font-family: var(--font-body);
-    font-size: var(--text-xs);
-    color: rgb(255 255 255 / 0.7);
-  }
-
-  /* Review */
-  .bk-review {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
-    gap: var(--space-5);
-    margin-top: var(--space-5);
-  }
-  .bk-h {
-    margin-bottom: var(--space-2);
-    font-family: var(--font-display);
-    font-weight: 400;
-    font-size: var(--text-lg);
-  }
-  .bk-list {
-    display: grid;
-    gap: 4px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  .bk-list span {
-    color: rgb(255 255 255 / 0.7);
-  }
-  .bk-total {
-    padding: var(--space-5);
-    border-radius: 20px;
-    background: var(--color-sandstone);
-    color: var(--color-ink);
-  }
-  .bk-total dl {
-    display: grid;
-    margin: 0 0 var(--space-3);
-  }
-  .bk-total dl > div {
-    display: flex;
-    justify-content: space-between;
-    gap: var(--space-4);
-    padding: var(--space-3) 0;
-    border-bottom: 1px solid var(--color-line);
-  }
-  .bk-total dd {
-    display: grid;
-    justify-items: end;
-    margin: 0;
-    font-weight: 700;
-    white-space: nowrap;
-  }
-  .bk-total dd small {
-    font-size: 0.72rem;
-    font-weight: 500;
-    color: var(--color-ink-muted);
-  }
-  .bk-total__est dd {
-    font-weight: 500;
-    color: var(--color-ink-muted);
-  }
-  .bk-total__due {
-    border-bottom: 0 !important;
-    font-size: var(--text-lg);
-  }
-  .bk-total .bk-small {
-    color: var(--color-ink-muted);
-  }
-  .bk-est {
-    padding: 0 0.35rem;
-    border-radius: 4px;
-    background: #efe9dc;
-    font-size: 0.7rem;
-    font-weight: 600;
-  }
-  .bk-btn--pay {
-    width: 100%;
-    margin-top: var(--space-4);
-  }
-
-  /* Confirmation dialog */
-  .booked {
-    width: min(40rem, 100% - 2rem);
-    padding: 0;
-    border: 0;
-    border-radius: 28px;
-    background: var(--color-pond-deep);
-    color: var(--color-white);
-  }
-  .booked:focus,
-  .booked:focus-visible {
-    outline: none;
-    box-shadow: none;
-  }
-  .booked::backdrop {
-    background: rgb(10 18 14 / 0.7);
-    backdrop-filter: blur(4px);
-  }
-  .booked__panel {
-    display: grid;
-    gap: var(--space-3);
-    padding: var(--space-6);
-  }
-  .booked h2 {
-    font-family: var(--font-display);
-    font-weight: 400;
-    font-size: var(--text-xl);
-  }
-  .booked__ref strong {
-    display: block;
-    margin-top: 4px;
-    font-size: 2.2rem;
-    letter-spacing: 0.12em;
-  }
-  .booked .bk-offer {
-    grid-template-columns: 1fr;
-  }
-  .booked .bk-offer__buy {
-    justify-items: start;
-    text-align: left;
-  }
-  .booked__test {
-    padding: var(--space-2) var(--space-3);
-    border-radius: 12px;
-    background: rgb(255 255 255 / 0.1);
-    font-size: var(--text-sm);
-  }
-  .booked {
-    max-height: calc(100dvh - 2rem);
-  }
-  .booked__lines {
-    display: grid;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  .booked__lines li {
-    display: flex;
-    justify-content: space-between;
-    gap: var(--space-3);
-    padding: var(--space-2) 0;
-    border-bottom: 1px solid rgb(255 255 255 / 0.14);
-  }
-  .booked__lines span {
-    display: grid;
-    gap: 2px;
-    min-width: 0;
-  }
-  .booked__lines small {
-    font-size: var(--text-xs);
-    color: rgb(255 255 255 / 0.7);
-  }
-  .booked__lines em {
-    flex: none;
-    align-self: start;
-    padding: 0.15rem 0.6rem;
-    border-radius: var(--radius-pill);
-    background: rgb(255 255 255 / 0.12);
-    font-size: 0.72rem;
-    font-style: normal;
-    font-weight: 700;
-  }
-  .booked__lines .is-booked em {
-    background: var(--color-jade);
-    color: var(--color-pond-deep);
-  }
-  .booked__lines .is-refunded em,
-  .booked__lines .is-unavailable em {
-    background: #fde7d6;
-    color: #8a3b12;
-  }
-
-  /* Flight ranking */
-  .bk-skip {
-    margin-top: var(--space-3);
-    font-size: var(--text-sm);
-    color: rgb(255 255 255 / 0.75);
-  }
-  .bk-skip .bk-link {
-    margin: 0 0 0 4px;
-  }
-  .bk-picks {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--space-2);
-    margin-top: var(--space-5);
-    scroll-margin-top: var(--space-4);
-  }
-  .bk-pick {
-    display: grid;
-    gap: 2px;
-    padding: var(--space-3) var(--space-4);
-    border: 1px solid rgb(255 255 255 / 0.18);
-    border-radius: 16px;
-    background: rgb(255 255 255 / 0.06);
-    color: var(--color-white);
-    font: inherit;
-    text-align: left;
-    cursor: pointer;
-    transition: background 0.2s ease, border-color 0.2s ease;
-  }
-  .bk-pick:hover {
-    background: rgb(255 255 255 / 0.12);
-  }
-  .bk-pick span {
-    font-size: 0.72rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: rgb(255 255 255 / 0.75);
-  }
-  .bk-pick strong {
-    font-size: var(--text-lg);
-  }
-  .bk-pick small {
-    font-size: var(--text-xs);
-    color: rgb(255 255 255 / 0.7);
-  }
-  .bk-pick.is-on {
-    border-color: var(--color-saffron);
-    background: var(--color-sandstone);
-    color: var(--color-ink);
-  }
-  .bk-pick.is-on span,
-  .bk-pick.is-on small {
-    color: var(--color-ink-muted);
-  }
-  .bk-offers .bk-offer {
-    position: relative;
-  }
-  .bk-rank {
-    position: absolute;
-    top: -10px;
-    left: -10px;
-    display: grid;
-    place-items: center;
-    width: 30px;
-    height: 30px;
-    border: 3px solid var(--color-pond-deep);
-    border-radius: 50%;
-    background: var(--color-white);
-    color: var(--color-ink);
-    font-size: 0.8rem;
-    font-weight: 700;
-  }
-  .bk-offer.is-top .bk-rank {
-    background: var(--color-saffron);
-    color: var(--color-white);
-  }
-  .bk-offer__air {
-    flex-wrap: wrap;
-  }
-  .bk-tags {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-    width: 100%;
-  }
-  .bk-tag {
-    padding: 0.1rem 0.5rem;
-    border-radius: var(--radius-pill);
-    background: #efe9dc;
-    color: var(--color-ink);
-    font-size: 0.68rem;
-    font-weight: 700;
-  }
-  .bk-tag--best-value {
-    background: var(--color-saffron);
-    color: var(--color-white);
-  }
-  .bk-tag--cheapest {
-    background: var(--color-jade);
-    color: var(--color-pond-deep);
-  }
-
-  /* Hotels, tables & tickets */
-  .bk-field--date {
-    max-width: 16rem;
-  }
-  .bk-group {
-    margin-top: var(--space-5);
-  }
-  .bk-group .bk-small {
-    margin: 0 0 var(--space-3);
-  }
-  .bk-items {
-    display: grid;
-    gap: var(--space-2);
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  .bk-item {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto 8rem;
-    align-items: center;
-    gap: var(--space-3) var(--space-4);
-    padding: var(--space-3) var(--space-4);
-    border-radius: 16px;
-    background: var(--color-sandstone);
-    color: var(--color-ink);
-    transition: opacity 0.2s ease;
-  }
-  .bk-item.is-off {
-    opacity: 0.55;
-  }
-  .bk-item__main {
-    display: flex;
-    align-items: flex-start;
-    gap: var(--space-3);
-    min-width: 0;
-    cursor: pointer;
-  }
-  .bk-item__main > span {
-    display: grid;
-    gap: 2px;
-    min-width: 0;
-  }
-  .bk-item__main small {
-    font-size: var(--text-xs);
-    color: var(--color-ink-muted);
-  }
-  .bk-check {
-    flex: none;
-    width: 22px;
-    height: 22px;
-    margin-top: 2px;
-    accent-color: var(--color-saffron);
-    cursor: pointer;
-  }
-  .bk-item__opt {
-    grid-column: 2;
-    max-width: 16rem;
-    min-height: 40px;
-    padding: 0 0.6rem;
-    border: 1px solid var(--color-line);
-    border-radius: 10px;
-    background: var(--color-white);
-    color: var(--color-ink);
-    font: inherit;
-    font-size: var(--text-sm);
-  }
-  .bk-item__price {
-    grid-column: 3;
-    display: grid;
-    justify-items: end;
-    font-weight: 700;
-    white-space: nowrap;
-  }
-  .bk-item__price small {
-    font-size: 0.7rem;
-    font-weight: 500;
-    color: var(--color-ink-muted);
-  }
-  .bk-item__price .bk-est {
-    margin-top: 2px;
-  }
-  .bk-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-3);
-    margin-top: var(--space-5);
-  }
-  .bk-actions .bk-link {
-    margin: 0;
-  }
-  .bk-field--wide {
-    grid-column: 1 / -1;
-  }
-  .bk-field label span {
-    font-weight: 500;
-    letter-spacing: 0;
-    text-transform: none;
-  }
-  .bk-field textarea {
-    width: 100%;
-    padding: 0.7rem 0.85rem;
-    border: 1px solid transparent;
-    border-radius: 12px;
-    background: var(--color-white);
-    color: var(--color-ink);
-    font: inherit;
-    resize: vertical;
-  }
-  .bk-total dt {
-    display: grid;
-    gap: 2px;
-    min-width: 0;
-  }
-  .bk-total dt .bk-est {
-    justify-self: start;
-  }
-  .bk-total dt small {
-    font-size: var(--text-xs);
-    font-weight: 400;
-    color: var(--color-ink-muted);
-  }
-  .bk-review .bk-link {
-    display: block;
-  }
-
-  @media (max-width: 1000px) {
-    .bk-search .bk-field,
-    .bk-search .bk-field--place {
-      grid-column: span 6;
-    }
-    .bk-offer {
-      grid-template-columns: minmax(0, 1fr);
-    }
-    .bk-offer__buy {
-      justify-items: start;
-      text-align: left;
-    }
-    .bk-person,
-    .bk-person:last-of-type,
-    .bk-review {
-      grid-template-columns: minmax(0, 1fr);
-    }
-    .bk-item {
-      grid-template-columns: minmax(0, 1fr) auto;
-    }
-    .bk-item__opt {
-      grid-column: 1;
-      grid-row: 2;
-      margin-left: calc(22px + var(--space-3));
-    }
-    .bk-item__price {
-      grid-column: 2;
-      grid-row: 1;
-    }
-  }
-  @media (max-width: 560px) {
-    .book {
-      padding: var(--space-5) var(--space-4);
-      border-radius: 20px;
-    }
-    .bk-search .bk-field,
-    .bk-search .bk-field--place {
-      grid-column: span 12;
-    }
-    .bk-picks {
-      grid-template-columns: minmax(0, 1fr);
-    }
-    .bk-item__opt {
-      max-width: none;
-      margin-left: 0;
-      grid-column: 1 / -1;
-    }
-  }
-  @media print {
-    .book {
-      display: none !important;
-    }
-  }
-</style>
 
 <style is:global>
   /* Opening hours from Google Maps (scripts/plan/gplaces.ts) */

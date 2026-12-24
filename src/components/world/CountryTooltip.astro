@@ -21,13 +21,15 @@
     position: absolute;
     z-index: 5;
     width: 13rem;
+    border-radius: var(--radius-lg); /* the site's card corners */
     background: var(--color-sandstone);
     color: var(--color-ink);
     box-shadow: var(--shadow-card);
     pointer-events: none; /* never block the map under it */
 
-    /* sits centered above the cursor point set by the script */
-    transform: translate(-50%, calc(-100% - 14px));
+    /* sits centred above the cursor point set by the script, with room
+       so the country under the cursor stays visible */
+    transform: translate(-50%, calc(-100% - 18px));
     animation: tooltip-in 0.15s ease-out;
   }
   .tooltip[hidden] {
@@ -38,7 +40,9 @@
   .tooltip::after {
     content: "";
     position: absolute;
-    left: 50%;
+    /* under the cursor, even when the card is nudged inward at a map edge
+       (--arrow-shift is set by scripts/world/tooltip.ts) */
+    left: calc(50% + var(--arrow-shift, 0px));
     bottom: -6px;
     width: 12px;
     height: 12px;
@@ -50,6 +54,7 @@
     width: 100%;
     aspect-ratio: 16 / 9;
     object-fit: cover;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   }
   .tooltip__photo[hidden] {
     display: none;
@@ -60,7 +65,8 @@
     padding: var(--space-2) var(--space-3) var(--space-3);
   }
   .tooltip__name {
-    font-family: var(--font-display);
+    font-family: var(--font-body);
+    font-weight: 700; /* bold names, like every card */
     font-size: var(--text-md);
     line-height: 1.2;
   }

@@ -6,21 +6,30 @@
 
 :root {
   /* ---------- Colors ---------- */
-  --color-pond: #56796a;        /* grey-green — main page background */
+  --color-pond: #456557;        /* deeper green so white text passes WCAG AA (6.5:1); was #56796a */
+  /* (main page background, grey-green) */
   --color-pond-deep: #2c4438;   /* jungle green — CTA panel, footer text */
   --color-pond-soft: #7f9d8f;   /* light grey-green — panel behind social links */
   --color-sandstone: #fbf8f2;   /* card + footer background */
   --color-ink: #1d2521;         /* main text on light backgrounds */
   --color-ink-muted: #56605a;   /* secondary text */
-  --color-saffron: #d98a1f;     /* monk-robe saffron — main buttons */
-  --color-saffron-dark: #b06d12;
+  /* Accent: muted brass (was a bright saffron #d98a1f). The old name is
+     kept so every place that used it follows the new, calmer colour. */
+  --color-saffron: #b8925a;
+  --color-saffron-dark: #7a5c2e; /* dark bronze for small text: 5.4:1 on linen (AA) */
+  --color-brass: #b8925a;       /* accents, prices, hover lines */
+  --color-brass-light: #d6b783; /* brass on dark backgrounds (lines/dots only, not small text) */
+  --color-button: #d2ae72;      /* main buttons: forest text 6.4:1, 3:1 against the green page */
+  --color-forest: #1e3328;      /* deep forest: main buttons on light backgrounds */
+  --color-linen: #f5f0e6;       /* soft natural white for panels */
+  --hairline: 1px solid rgb(30 51 40 / 0.14); /* fine borders on light */
   --color-white: #ffffff;
   --color-line: #ddd6c8;        /* thin borders on light backgrounds */
-  --color-jade: #8fc9a9;        /* light jade — "hidden gem" dots */
+  --color-jade: #d6b783;        /* hidden-gem dots: the brass accent (one accent site-wide) */
   --color-card-dark: rgb(29 44 37 / 0.84); /* country card (see-through jungle green) */
 
   /* ---------- Fonts ---------- */
-  --font-display: "Marcellus", "Times New Roman", serif;   /* titles */
+  --font-display: "Kantumruy Pro", system-ui, sans-serif; /* titles: same family as body (one font site-wide) */
   --font-body: "Kantumruy Pro", system-ui, sans-serif;     /* body text (Latin + Khmer) */
   --font-khmer-display: "Moul", serif;                      /* Khmer logo */
 
@@ -58,5 +67,14 @@
 
   /* ---------- Effects ---------- */
   --shadow-card: 0 18px 40px -24px rgb(20 35 28 / 0.55);
+
+  /* Shared rhythm and card (one system on every page; see styles/home.css) */
+  --section-pad: var(--space-8);
+  --head-gap: var(--space-6);
+  --heading-size: clamp(2rem, 4.2vw, 3rem);
+  --display-size: clamp(2.8rem, 7vw, 5rem);
+  --card-radius: var(--radius-lg);
+  --card-shadow: var(--shadow-card);
+  --card-shade: linear-gradient(to bottom, rgb(10 22 18 / 0) 0%, rgb(10 22 18 / 0.85) 100%);
   --focus-ring: 0 0 0 3px var(--color-white), 0 0 0 5px var(--color-saffron);
 }

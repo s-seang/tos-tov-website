@@ -36,15 +36,15 @@ export const POST: APIRoute = async ({ request, url }) => {
       order.status = "paid";
       order.paidAt = order.created;
       await saveOrder(order);
-      return json({ url: `${url.origin}/plan/${input.slug}/?order=${order.id}` });
+      return json({ url: `${url.origin}/plan/${input.slug}/reserve/?order=${order.id}` });
     }
 
     const session = await createSession({
       lines: p.lines.filter((l) => l.amount > 0).map((l) => ({ name: `${l.name}${l.estimate ? " (estimate)" : ""}`, description: l.detail, amount: l.amount })),
       currency: p.currency,
       email: input.email,
-      successUrl: `${url.origin}/plan/${input.slug}/?booking={CHECKOUT_SESSION_ID}`,
-      cancelUrl: `${url.origin}/plan/${input.slug}/?booking=cancelled`,
+      successUrl: `${url.origin}/plan/${input.slug}/reserve/?booking={CHECKOUT_SESSION_ID}`,
+      cancelUrl: `${url.origin}/plan/${input.slug}/reserve/?booking=cancelled`,
       metadata: { order_id: order.id, slug: input.slug },
     });
     if (!session.url) throw bad("Couldn't open the payment page. Please try again.");

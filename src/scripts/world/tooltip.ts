@@ -40,8 +40,12 @@ function moveTooltip(clientX: number, clientY: number): void {
   if (!tooltip || !box) return;
 
   const halfWidth = tooltip.offsetWidth / 2;
-  const x = Math.min(Math.max(clientX - box.left, halfWidth), box.width - halfWidth);
+  const cursorX = clientX - box.left;
+  const x = Math.min(Math.max(cursorX, halfWidth), box.width - halfWidth);
   tooltip.style.left = `${x}px`;
+  // Near a map edge the card is nudged inward: keep its pointer under the cursor
+  const shift = Math.max(-(halfWidth - 16), Math.min(halfWidth - 16, cursorX - x));
+  tooltip.style.setProperty("--arrow-shift", `${shift}px`);
   tooltip.style.top = `${clientY - box.top}px`;
 }
 

@@ -22,6 +22,7 @@ const nameEl = document.querySelector<HTMLElement>("[data-zoom-name]");
 const taglineEl = document.querySelector<HTMLElement>("[data-zoom-tagline]");
 const planLink = document.querySelector<HTMLAnchorElement>("[data-zoom-plan]");
 const strip = document.querySelector<HTMLElement>("[data-place-strip]");
+const explorer = document.querySelector<HTMLElement>("[data-explorer]");
 const stripList = document.querySelector<HTMLElement>("[data-strip-list]");
 const stripEmpty = document.querySelector<HTMLElement>("[data-strip-empty]");
 const stripEmptyName = document.querySelector<HTMLElement>("[data-strip-empty-name]");
@@ -50,15 +51,26 @@ function setView(v: View): void {
   worldMap?.setAttribute("viewBox", `${v.x} ${v.y} ${v.w} ${v.h}`);
 }
 
-/** Pixels at the top / bottom of the map covered by the name and the photo strip.
-    (On small screens they sit outside the map, so nothing is covered.) */
-function coveredEdges(): { top: number; bottom: number } {
+/** Pixels of the map covered by the name block and the photo strip.
+    The name block (name, back button, "Plan your trip") sits in the top-left
+    corner on big screens: it covers the LEFT side, not the whole top, so the
+    country is centred in the open space to its right and can be big.
+    (On small screens both sit outside the map, so nothing is covered.) */
+function coveredEdges(): { top: number; bottom: number; left: number } {
   const overlays = (el: HTMLElement | null) =>
     el && !el.hidden && getComputedStyle(el).position === "absolute";
   return {
-    top: overlays(head) ? head!.offsetTop + head!.offsetHeight + 12 : 16,
+    top: 16,
     bottom: overlays(strip) ? strip!.offsetHeight + 16 : 16,
+    left: overlays(head) ? head!.offsetLeft + head!.offsetWidth + 24 : 0,
   };
+}
+
+/** True if a label's box would sit under the name block. */
+function underHead(r: DOMRect): boolean {
+  if (!head || head.hidden || getComputedStyle(head).position !== "absolute") return false;
+  const h = head.getBoundingClientRect();
+  return r.left < h.right + 8 && r.right > h.left - 8 && r.top < h.bottom + 8 && r.bottom > h.top - 8;
 }
 
 /** The area to show so the country fills the free part of the map. */
@@ -70,9 +82,10 @@ function viewFor(id: string): View {
 
   const W = frame.clientWidth;
   const H = frame.clientHeight;
-  const { top, bottom } = coveredEdges();
+  const { top, bottom, left } = coveredEdges();
   const side = 32;
-  const freeW = Math.max(W - side * 2, 100);
+  const freeLeft = Math.max(left, side);
+  const freeW = Math.max(W - freeLeft - side, 100);
   const freeH = Math.max(H - top - bottom, 80);
 
   // Map units per pixel: the country (plus a margin) must fit the free area;
@@ -84,37 +97,71 @@ function viewFor(id: string): View {
   const lift = bottom > 16 ? 40 : 0;
   const cx = x + w / 2;
   const cy = y + h / 2;
-  return { x: cx - (W / 2) * scale, y: cy - (top + freeH / 2 - lift) * scale, w: W * scale, h: H * scale };
+  return { x: cx - (freeLeft + freeW / 2) * scale, y: cy - (top + freeH / 2 - lift) * scale, w: W * scale, h: H * scale };
 }
 
 /* ---------- Smooth zoom between two views ----------
-   Size changes geometrically (feels like a steady zoom),
-   the centre moves in a straight line. */
+   The camera path used by map apps ("smooth and efficient zooming and
+   panning", van Wijk & Nuij 2003, as in d3.interpolateZoom): for a long
+   hop it pulls back a little while travelling, then glides in, all in
+   one continuous motion, instead of sliding and zooming separately.
+   The duration follows the length of the path (short hops are quick,
+   long ones take a little longer), eased in and out. */
+const RHO = Math.SQRT2; // how much it pulls back on long hops (d3's default)
+
+/** Point on the path at t (0..1): centre x, centre y, view width */
+function zoomPath(
+  [x0, y0, w0]: [number, number, number],
+  [x1, y1, w1]: [number, number, number],
+): { at: (t: number) => [number, number, number]; length: number } {
+  const dx = x1 - x0;
+  const dy = y1 - y0;
+  const d2 = dx * dx + dy * dy;
+  if (d2 < 1e-9) {
+    // Same centre: just zoom
+    const S = Math.log(w1 / w0) / RHO;
+    return { at: (t) => [x0 + t * dx, y0 + t * dy, w0 * Math.exp(RHO * t * S)], length: Math.abs(S) };
+  }
+  const d1 = Math.sqrt(d2);
+  const b0 = (w1 * w1 - w0 * w0 + RHO ** 4 * d2) / (2 * w0 * RHO * RHO * d1);
+  const b1 = (w1 * w1 - w0 * w0 - RHO ** 4 * d2) / (2 * w1 * RHO * RHO * d1);
+  const r0 = Math.log(Math.sqrt(b0 * b0 + 1) - b0);
+  const r1 = Math.log(Math.sqrt(b1 * b1 + 1) - b1);
+  const S = (r1 - r0) / RHO;
+  return {
+    at: (t) => {
+      const s = t * S;
+      const u = (w0 / (RHO * RHO * d1)) * (Math.cosh(r0) * Math.tanh(RHO * s + r0) - Math.sinh(r0));
+      return [x0 + u * dx, y0 + u * dy, (w0 * Math.cosh(r0)) / Math.cosh(RHO * s + r0)];
+    },
+    length: Math.abs(S),
+  };
+}
+
 function animateTo(target: View, done?: () => void): void {
   cancelAnimationFrame(frameId); // a newer zoom replaces the old one (its `done` never runs)
 
   const from = { ...view };
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const duration = reduceMotion ? 0 : 900;
-  const start = performance.now();
-  const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
   const ratio = target.w / target.h;
-  const fromCx = from.x + from.w / 2;
-  const fromCy = from.y + from.h / 2;
-  const toCx = target.x + target.w / 2;
-  const toCy = target.y + target.h / 2;
+  const path = zoomPath([from.x + from.w / 2, from.y + from.h / 2, from.w], [target.x + target.w / 2, target.y + target.h / 2, target.w]);
+  // 0.7 s for a small hop, up to 1.5 s for the longest
+  const duration = reduceMotion ? 0 : Math.min(1500, Math.max(700, path.length * 520));
+  const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+  const start = performance.now();
+  worldMap?.classList.add("is-moving");
 
   const step = (now: number) => {
     const t = duration ? Math.min((now - start) / duration, 1) : 1;
-    const k = ease(t);
-    const w = from.w * (target.w / from.w) ** k;
+    const [cx, cy, w] = t < 1 ? path.at(ease(t)) : [target.x + target.w / 2, target.y + target.h / 2, target.w];
     const h = w / ratio;
-    const cx = fromCx + (toCx - fromCx) * k;
-    const cy = fromCy + (toCy - fromCy) * k;
     setView({ x: cx - w / 2, y: cy - h / 2, w, h });
 
     if (t < 1) frameId = requestAnimationFrame(step);
-    else done?.();
+    else {
+      worldMap?.classList.remove("is-moving");
+      done?.();
+    }
   };
   frameId = requestAnimationFrame(step);
 }
@@ -189,6 +236,7 @@ function drawMapLabels(): void {
     r.right > area.right - 6 ||
     r.top < area.top + top - 8 ||
     r.bottom > area.bottom - bottom + 8 ||
+    underHead(r) ||
     taken.some((t) => r.left < t.right + pad && r.right + pad > t.left && r.top < t.bottom + pad && r.bottom + pad > t.top);
 
   labels.forEach((label, i) => {
@@ -256,6 +304,7 @@ function placeLabels(): void {
     r.right > area.right - 4 ||
     r.top < area.top + top - 12 ||
     r.bottom > area.bottom - bottom + 12 ||
+    underHead(r) ||
     labels.some((t) => hits(r, t)) ||
     [...dots].some(([pin, d]) => pin !== own && hits(r, d));
 
@@ -427,6 +476,12 @@ export function zoomIn(id: string, fallbackName: string): void {
   if (strip) strip.hidden = false;
   strip?.classList.remove("is-shown");
   stripList?.scrollTo({ left: 0 });
+  // The strip appears under the map: grow the map area by exactly its height
+  // so the (vertically centred) map doesn't jump up mid-zoom (Hero.astro)
+  if (strip && explorer) {
+    const gap = parseFloat(getComputedStyle(strip).marginTop) || 0;
+    explorer.style.setProperty("--strip-space", `${strip.offsetHeight + gap}px`);
+  }
 
   worldMap?.classList.add("is-zoomed");
   frame?.classList.add("is-zoomed");
@@ -452,6 +507,7 @@ export function zoomOut(): void {
     strip.hidden = true;
     strip.classList.remove("is-shown");
   }
+  explorer?.style.removeProperty("--strip-space");
   frame?.classList.remove("is-zoomed");
 
   animateTo(home, () => worldMap?.classList.remove("is-zoomed"));

@@ -1,0 +1,111 @@
+/* =============================================================
+   MOTION SYSTEM (shared by every page that loads it)
+   One file for all speeds, easing and animations. A page opts in by
+   importing this file and src/scripts/motion.ts, then marks:
+     .m-card    a card: lifts on hover (mouse only)
+     .m-photo   the card's photo: zooms slightly on hover
+     [data-reveal]  a section: fades + slides up once when scrolled
+                    into view (the script adds .reveal-ready /
+                    .is-revealed; without JavaScript nothing hides)
+   Buttons, links and page changes need no marking.
+
+   Rules kept here:
+   - Only transform and opacity are animated.
+   - Everything sits inside "prefers-reduced-motion: no-preference",
+     so people who ask for less motion get none.
+   - Hover effects only on devices with a mouse; nothing needs hover.
+   ============================================================= */
+
+:root {
+  /* ---------- Speeds ---------- */
+  --motion-press: 150ms; /* button press */
+  --motion-hover: 200ms; /* card + link hover */
+  --motion-reveal: 500ms; /* section reveal */
+  --motion-page: 200ms; /* page change fade */
+
+  /* ---------- Easing ---------- */
+  --motion-ease: cubic-bezier(0.2, 0.7, 0.2, 1); /* quick start, soft landing */
+
+  /* ---------- Distances ---------- */
+  --motion-lift: -4px; /* card hover */
+  --motion-zoom: 1.04; /* card photo hover */
+  --motion-rise: 24px; /* section reveal */
+  --motion-press-scale: 0.97; /* button press */
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* =============================================================
+     PAGE CHANGES: a short cross-fade between pages (plain CSS, the
+     browser's own page transition; both pages must load this file).
+     Browsers without support simply change page as before.
+     ============================================================= */
+  @view-transition {
+    navigation: auto;
+  }
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: var(--motion-page);
+    animation-timing-function: ease-out;
+  }
+
+  /* =============================================================
+     BUTTONS + LINKS: quick feedback
+     - Press (touch and mouse): buttons shrink a little.
+       The "scale" property is used so it never overrides a
+       button's own positioning transform.
+     - Hover (mouse): text links fade slightly.
+     ============================================================= */
+  /* Not on map graphics (svg): there the shrink would start from the map's
+     corner and make a dot jump */
+  :is(button, .button, [role="button"]):not(:disabled, svg *):active {
+    animation: m-press var(--motion-press) var(--motion-ease) forwards;
+  }
+
+  /* Low priority (:where): a link's own transition, if it has one, wins */
+  :where(a:not(.m-card)) {
+    transition: opacity var(--motion-hover) var(--motion-ease);
+  }
+
+  /* =============================================================
+     SECTIONS: fade + slide up once
+     ============================================================= */
+  [data-reveal].reveal-ready {
+    opacity: 0;
+    transform: translateY(var(--motion-rise));
+    transition:
+      opacity var(--motion-reveal) var(--motion-ease),
+      transform var(--motion-reveal) var(--motion-ease);
+  }
+  [data-reveal].reveal-ready.is-revealed {
+    opacity: 1;
+    transform: none;
+  }
+
+}
+
+/* ---------- Hover: only where there is a mouse ---------- */
+@media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
+  /* Cards: lift the card, zoom its photo */
+  .m-card,
+  .m-photo {
+    transition: transform var(--motion-hover) var(--motion-ease);
+  }
+  .m-card:hover {
+    transform: translateY(var(--motion-lift));
+  }
+  .m-card:hover .m-photo {
+    transform: scale(var(--motion-zoom));
+  }
+
+  /* Text links: fade slightly */
+  :where(a:not(.m-card, .button)):hover {
+    opacity: 0.75;
+  }
+}
+
+/* ---------- Keyframes ---------- */
+@keyframes m-press {
+  to {
+    scale: var(--motion-press-scale);
+  }
+}

@@ -23,6 +23,7 @@ import { allPlaces } from "@/data/allPlaces";
 import { coverOf, explorePlaces, explorePlacesById, firstVideo, type ExplorePlace } from "@/data/explore";
 import { stayFit, tripVenues } from "@/data/tripVenues";
 import { exploreAt, type Budget, type Interest, type TripCountryData } from "@/data/trips";
+import { alreadyShown, placeKey } from "@/lib/samePlace";
 
 /* ---------- Shapes sent to the browser ---------- */
 export interface Fee {
@@ -279,6 +280,40 @@ export function buildTripPool(trip: TripCountryData): TripPool {
     ...exploreSpots.filter((p) => p.type === "hotel").map(fromExplore),
     ...(guide?.stay ?? []).map((g) => ({ kind: "stay" as const, ...g })),
   ]);
+
+  /* ----- A picture for places to stay without one of their own -----
+     The photo of the place they belong to: a stop on this trip with the
+     same name or area ("Grand Canyon Village" -> Grand Canyon), else any
+     place in this country with a matching name ("Yosemite Valley" ->
+     Yosemite). The country's general photo never counts, and with no
+     match the card keeps its letter tile rather than a wrong photo.
+     Only stays: a landscape would not show a dish or a restaurant. */
+  // A real photo of the place: not the country's general photo, not a video thumbnail
+  const realPhoto = (src?: string) => Boolean(src) && src !== country.image && !/^https?:/.test(src!);
+  // "River lodges near Manaus" mentions "Manaus"
+  const mentions = (text: string, town: string) => {
+    const k = placeKey(town);
+    return Boolean(k) && ` ${placeKey(text)} `.includes(` ${k} `);
+  };
+  const placePhoto = (spot: PoolSpot): PoolSpot["image"] => {
+    const names = [spot.name, spot.area];
+    // 1. The stay (or its area) has the sight's own name: "Lake Kawaguchi (Mount Fuji)"
+    // 2. The stay is named after the sight's base town: "Yulara" -> Uluru,
+    //    "River lodges near Manaus" -> the Amazon
+    // 3. Same town or region, but only a sight inside the town (Ha Long Bay
+    //    is a trip from Hanoi, not Hanoi; Machu Picchu is a trip from Cusco)
+    const ok = (s: PoolStop) => realPhoto(s.image);
+    const stop =
+      stops.find((s) => ok(s) && names.some((n) => alreadyShown(n, [s.name]))) ??
+      stops.find((s) => ok(s) && (alreadyShown(spot.name, [s.base]) || mentions(spot.name, s.base))) ??
+      stops.find((s) => ok(s) && s.setting === "city" && names.some((n) => alreadyShown(n, [s.base, s.area])));
+    if (stop) return { src: stop.image, alt: stop.imageAlt };
+    const place = allPlaces.find(
+      (p) => p.countryId === trip.countryId && realPhoto(p.image) && names.some((n) => alreadyShown(n, [p.name])),
+    );
+    return place ? { src: place.image, alt: place.imageAlt } : undefined;
+  };
+  for (const spot of stay) spot.image ??= placePhoto(spot);
 
   return {
     countryId: trip.countryId,

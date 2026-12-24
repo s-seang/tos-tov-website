@@ -10,22 +10,34 @@
    ============================================================= */
 import ExploreCard from "./ExploreCard.astro";
 import { areaOf, explorePlaces, FILTERS, PRICE_LABELS, type PriceBand } from "@/data/explore";
+import { alreadyShown } from "@/lib/samePlace";
+
+interface Props {
+  /** Show one country's places only, e.g. "Cambodia" on the home page */
+  onlyCountry?: string;
+  /** Places already shown higher on the page: left out here */
+  exclude?: string[];
+}
+const { onlyCountry, exclude = [] } = Astro.props;
+const places = (onlyCountry ? explorePlaces.filter((p) => p.country === onlyCountry) : explorePlaces).filter(
+  (p) => !alreadyShown(p.name, exclude),
+);
 
 /* Options for the dropdowns, built from the data */
 const sorted = (values: string[]) => [...new Set(values)].sort((a, b) => a.localeCompare(b));
-const countries = sorted(explorePlaces.map((p) => p.country));
-const areas = explorePlaces
+const countries = sorted(places.map((p) => p.country));
+const areas = places
   .map((p) => ({ country: p.country, area: areaOf(p) }))
   .filter((v, i, all) => all.findIndex((w) => w.area === v.area && w.country === v.country) === i)
   .sort((a, b) => a.area.localeCompare(b.area));
-const categories = sorted(explorePlaces.map((p) => p.category));
-const prices = (Object.keys(PRICE_LABELS) as PriceBand[]).filter((band) => explorePlaces.some((p) => p.price === band));
+const categories = sorted(places.map((p) => p.category));
+const prices = (Object.keys(PRICE_LABELS) as PriceBand[]).filter((band) => places.some((p) => p.price === band));
 ---
 
-<section class="explore" aria-labelledby="explore-title" data-explore>
+<section class:list={["explore", { "explore--light": onlyCountry }]} aria-labelledby="explore-title" data-explore data-reveal>
   <!-- ---------- Intro ---------- -->
   <header class="explore__intro container">
-    <h2 id="explore-title" class="explore__title">Explore the World</h2>
+    <h2 id="explore-title" class="explore__title">{onlyCountry ? `Explore ${onlyCountry}` : "Explore the World"}</h2>
     <p class="explore__lead">
       Landmarks, local gems, places to eat and drink, and places to stay. Open a place for photos, videos,
       opening hours, prices and a map.
@@ -45,8 +57,11 @@ const prices = (Object.keys(PRICE_LABELS) as PriceBand[]).filter((band) => explo
     </div>
 
     <!-- ---------- Dropdown filters ---------- -->
-    <div class="explore__filters">
-      <label class="field">
+    <!-- Hidden on the home page (one country): dropdowns with prices read like
+         a shop. The filter script still reads them, so they stay in the page. -->
+    <div class:list={["explore__filters", { "explore__filters--one": onlyCountry }]} hidden={!!onlyCountry}>
+      <!-- Hidden when the section shows one country (the filter script still reads it) -->
+      <label class="field" hidden={!!onlyCountry}>
         <span class="field__label">Country</span>
         <select data-explore-select="country">
           <option value="">All countries</option>
@@ -79,12 +94,12 @@ const prices = (Object.keys(PRICE_LABELS) as PriceBand[]).filter((band) => explo
 
     <!-- ---------- Results ---------- -->
     <div class="explore__bar">
-      <p class="explore__count" data-explore-count aria-live="polite">{explorePlaces.length} places</p>
+      <p class="explore__count" data-explore-count aria-live="polite">{places.length} places</p>
       <button type="button" class="explore__reset" data-explore-reset hidden>Clear filters</button>
     </div>
 
     <ul class="explore__grid" data-explore-grid>
-      {explorePlaces.map((place) => <ExploreCard place={place} />)}
+      {places.map((place) => <ExploreCard place={place} hideCountry={!!onlyCountry} />)}
     </ul>
 
     <p class="explore__empty" data-explore-empty hidden>
@@ -115,10 +130,12 @@ const prices = (Object.keys(PRICE_LABELS) as PriceBand[]).filter((band) => explo
     margin-bottom: var(--space-6);
   }
   .explore__title {
-    font-family: var(--font-display);
-    font-weight: 400;
-    font-size: var(--text-xl);
-    letter-spacing: 0.04em;
+    font-family: var(--font-body);
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    text-transform: uppercase;
+    font-size: clamp(2rem, 4.2vw, 3rem);
+    line-height: 1.05;
   }
   .explore__lead {
     max-width: 38rem;
@@ -235,21 +252,23 @@ const prices = (Object.keys(PRICE_LABELS) as PriceBand[]).filter((band) => explo
     justify-content: center;
     margin-top: var(--space-6);
   }
-  .explore__more-btn {
-    color: var(--color-white);
-    border-color: rgb(255 255 255 / 0.6);
-  }
   .explore__note {
     max-width: 44rem;
     margin: var(--space-6) auto 0;
     text-align: center;
     font-size: var(--text-xs);
-    color: rgb(255 255 255 / 0.7);
+    color: rgb(255 255 255 / 0.88);
+  }
+
+  /* One country: no country dropdown, so three columns */
+  .explore__filters--one {
+    grid-template-columns: repeat(3, 1fr);
   }
 
   /* ---------- Tablet / phone ---------- */
   @media (max-width: 860px) {
-    .explore__filters {
+    .explore__filters,
+    .explore__filters--one {
       grid-template-columns: repeat(2, 1fr);
     }
   }
@@ -268,5 +287,83 @@ const prices = (Object.keys(PRICE_LABELS) as PriceBand[]).filter((band) => explo
     .chip {
       flex: none;
     }
+  }
+/* =============================================================
+     LIGHT VERSION (Explore Cambodia on the home page)
+     Milky linen background with dark text, like the old "Stay & eat"
+     section. All text pairs pass WCAG AA (4.5:1 or more).
+     ============================================================= */
+  .explore--light {
+    padding-block: var(--section-pad, var(--space-8));
+    background: var(--color-linen);
+    color: var(--color-forest);
+    border-top: 0;
+  }
+  .explore--light .explore__title {
+    color: var(--color-forest);
+  }
+  .explore--light .explore__lead,
+  .explore--light .explore__note,
+  .explore--light .explore__empty {
+    color: var(--color-ink-muted);
+  }
+  /* Filter pills use the home page button style (src/styles/home.css):
+     forest edge + text; the selected one is filled brass like a button */
+  .explore--light .chip {
+    border: 1.5px solid var(--color-forest);
+    padding: 0 var(--space-5);
+    color: var(--color-forest);
+    font-weight: 700;
+  }
+  .explore--light .chip:hover {
+    background: var(--color-forest);
+    color: var(--color-linen);
+  }
+  .explore--light .chip[aria-pressed="true"] {
+    background: var(--color-button);
+    border-color: transparent; /* gold, no dark edge */
+    color: var(--color-forest);
+  }
+  /* Left-aligned like every section on the home page */
+  .explore--light .explore__intro {
+    text-align: left;
+    margin-bottom: var(--head-gap, var(--space-6));
+  }
+  .explore--light .explore__lead {
+    margin-inline: 0;
+  }
+  .explore--light .explore__chips {
+    justify-content: flex-start;
+  }
+  .explore--light .explore__grid {
+    gap: var(--space-4); /* same gap as every card row on the page */
+  }
+  .explore--light .explore__more {
+    justify-content: flex-start;
+  }
+  .explore--light .explore__note {
+    margin-inline: 0;
+    text-align: left;
+  }
+  .explore--light .explore__filters {
+    background: var(--color-white);
+    border: var(--hairline);
+  }
+  .explore--light .field__label {
+    color: var(--color-saffron-dark);
+    font-size: var(--text-xs);
+  }
+  .explore--light .field select {
+    background: var(--color-linen);
+    border: var(--hairline);
+    color: var(--color-forest);
+  }
+  .explore--light .explore__count,
+  .explore--light .explore__reset {
+    color: var(--color-forest);
+  }
+  /* The same tag on every card says nothing: not shown here */
+  .explore--light :global(:is(.ec__type, .ec__video)) {
+    display: none;
   }
 </style>

@@ -6,6 +6,8 @@
    country has no full guide yet. Fires "guide:change" so the
    carousels can recheck their arrows.
    ============================================================= */
+import { alreadyShown } from "@/lib/samePlace";
+
 const DEFAULT_GUIDE = "116"; // Cambodia
 const blocks = document.querySelectorAll<HTMLElement>("[data-guide]");
 let current = DEFAULT_GUIDE;
@@ -13,10 +15,17 @@ let current = DEFAULT_GUIDE;
 /** Scroll to a place's card (photo + video) in the visible guide and
     briefly highlight it. Returns false if the guide has no such place. */
 export function goToPlace(name: string): boolean {
+  // The open guide first, then anywhere on the page (the home page shows
+  // each place once, so its card may be in "Suggested for You").
+  // Copies made for looping rows (autoplay.ts) are skipped.
   const block = document.querySelector<HTMLElement>(`[data-guide="${current}"]`);
-  const target = [...(block?.querySelectorAll<HTMLElement>("[data-place-names]") ?? [])].find((el) =>
-    (el.dataset.placeNames ?? "").split("|").includes(name),
-  );
+  const inBlock = [...(block?.querySelectorAll<HTMLElement>("[data-place-names]") ?? [])];
+  const onPage = [...document.querySelectorAll<HTMLElement>("[data-place-names]:not([data-autoplay-copy] *, [data-autoplay-copy])")];
+  const names = (el: HTMLElement) => (el.dataset.placeNames ?? "").split("|");
+  const target =
+    inBlock.find((el) => names(el).includes(name)) ??
+    onPage.find((el) => names(el).includes(name)) ??
+    onPage.find((el) => alreadyShown(name, names(el)));
   if (!target) return false;
 
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;

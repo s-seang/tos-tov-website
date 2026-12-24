@@ -668,10 +668,13 @@ interface Variant {
   /** Use at most this share of the places that would fit (slower trips). */
   share?: number;
   pace?: Pace;
+  /** All places in one town: the town whose places suit the traveller best. */
+  oneTown?: boolean;
 }
 
 const VARIANTS: Variant[] = [
   { key: "match", title: () => "Made for you", blurb: "The places that fit your interests best, in one smooth loop.", rank: (_s, b) => b },
+  { key: "one", title: () => "One place", blurb: "Stay in one town and take your time with what is there, instead of moving from town to town.", rank: (_s, b) => b, oneTown: true },
   { key: "classic", title: (p) => `Classic ${p.name}`, blurb: "The famous sights only: the trip most first-timers dream of.", rank: (s, b) => b + (s.kind === "icon" ? 3 : 0), keep: (s) => s.kind === "icon" },
   { key: "hidden", title: () => "Off the beaten path", blurb: "Hidden gems and quieter places, away from the crowds.", rank: (s, b) => b + (s.kind === "gem" ? 3 : -1), keep: (s) => s.kind === "gem" },
   { key: "nature", title: () => "Wild & outdoors", blurb: "Nature, coast and adventure, away from the cities.", rank: (s, b) => b + (s.setting === "region" ? 2.5 : -1.5), keep: (s) => s.setting === "region" },
@@ -679,10 +682,25 @@ const VARIANTS: Variant[] = [
   { key: "city", title: () => "City & culture", blurb: "Cities, food and culture, with short hops between them.", rank: (s, b) => b + (s.setting === "city" ? 2.5 : -1), keep: (s) => s.setting === "city" },
 ];
 
+/** The town whose best places (as many as the trip has days) suit the traveller most. */
+function bestTown(a: Answers, pool: TripPool): string {
+  const byTown = new Map<string, number[]>();
+  for (const s of pool.stops) byTown.set(s.base, [...(byTown.get(s.base) ?? []), scoreStop(s, a, pool)]);
+  let best = pool.arrival.name;
+  let bestScore = -Infinity;
+  for (const [town, scores] of byTown) {
+    const score = scores.sort((x, y) => y - x).slice(0, Math.max(1, a.days)).reduce((sum, n) => sum + n, 0);
+    if (score > bestScore) [best, bestScore] = [town, score];
+  }
+  return best;
+}
+
 function fill(variant: Variant, a: Answers, pool: TripPool): string[] {
   const answers = variant.pace ? { ...a, pace: variant.pace } : a;
-  const kept = variant.keep ? pool.stops.filter(variant.keep) : pool.stops;
-  const candidates = kept.length >= 2 ? kept : pool.stops;
+  const town = variant.oneTown ? bestTown(answers, pool) : null;
+  const kept = town ? pool.stops.filter((s) => s.base === town) : variant.keep ? pool.stops.filter(variant.keep) : pool.stops;
+  // One-town plans keep to their town even with a single place in it
+  const candidates = town || kept.length >= 2 ? kept : pool.stops;
   const ranked = [...candidates]
     .map((s) => ({ s, r: variant.rank(s, scoreStop(s, answers, pool)) }))
     .sort((x, y) => y.r - x.r)
@@ -714,7 +732,10 @@ export function makeOptions(a: Answers, pool: TripPool, max = 4): Option[] {
     const key = [...ids].sort().join("|");
     if (seen.has(key)) continue;
     seen.add(key);
-    options.push(buildOption({ key: v.key, title: v.title(pool), blurb: v.blurb, stopIds: ids, custom: [], eatSwap: {}, staySwap: {} }, a, pool));
+    // "One place" is titled with its town, e.g. "Just Siem Reap"
+    const town = v.oneTown ? pool.stops.find((s) => s.id === ids[0])?.base : undefined;
+    const title = town ? `Just ${town}` : v.title(pool);
+    options.push(buildOption({ key: v.key, title, blurb: v.blurb, stopIds: ids, custom: [], eatSwap: {}, staySwap: {} }, a, pool));
   }
   return options;
 }

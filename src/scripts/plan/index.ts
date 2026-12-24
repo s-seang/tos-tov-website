@@ -502,11 +502,21 @@ if (root && poolEl) {
   }
 
   function switchPlan(i: number): void {
+    const before = active;
     transition("swap", () => {
       active = (i + options.length) % options.length;
       save();
       render();
       heroEl.querySelector<HTMLButtonElement>(`[data-switch="${active}"]`)?.focus({ preventScroll: true });
+      // The details (description, route, stats, buttons) follow the photo and title in
+      heroEl.querySelector(".phero")?.classList.add("is-swapped");
+      // The highlight starts where the old plan was and slides to the new one
+      const sw = heroEl.querySelector<HTMLElement>(".phero__switch");
+      if (sw && before !== active) {
+        sw.style.setProperty("--i", String(before));
+        void sw.offsetWidth; // apply the start position first
+        requestAnimationFrame(() => sw.style.setProperty("--i", String(active)));
+      }
     });
   }
 
@@ -980,4 +990,7 @@ if (root && poolEl) {
   if (savedParam && openSaved(savedParam)) history.replaceState(null, "", location.pathname);
   else if (restore()) showResults(false);
   else updateSide();
+  // Back from the reservation page ("Change flights on my plan"): the plan is
+  // drawn by script, so jump to its Flights block once it is there
+  if (location.hash === "#book") requestAnimationFrame(() => host.querySelector("#book")?.scrollIntoView({ block: "start" }));
 }

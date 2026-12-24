@@ -8,54 +8,69 @@ import BaseLayout from "@/layouts/BaseLayout.astro";
 import Hero from "@/components/Hero.astro";
 import FeaturedPlaces from "@/components/FeaturedPlaces.astro";
 import MorePlaces from "@/components/MorePlaces.astro";
-import StayAndEat from "@/components/StayAndEat.astro";
 import VideoCta from "@/components/VideoCta.astro";
 import Footer from "@/components/Footer.astro";
 import BookingDialog from "@/components/BookingDialog.astro";
-import CountryGuide from "@/components/CountryGuide.astro";
 import VideoDialog from "@/components/VideoDialog.astro";
 import SuggestedForYou from "@/components/SuggestedForYou.astro";
 import ExploreWorld from "@/components/explore/ExploreWorld.astro";
-import { guides } from "@/data/guides";
+/* The home page's design system (fonts, colour, spacing, button, card) */
+import "@/styles/home.css";
+import { cambodia } from "@/data/seasonal";
+import { explorePlaces } from "@/data/explore";
+import { featuredPlaces, morePlaces } from "@/data/places";
+import { alreadyShown } from "@/lib/samePlace";
+
+/* ---------- Each place once ----------
+   Sections lower on the page leave out places already shown above
+   (names are matched loosely: src/lib/samePlace.ts). */
+const inSuggested = cambodia.rows.flatMap((row) => row.groups.flatMap((g) => g.places.flatMap((p) => [p.name, p.ref ?? ""])));
+const inExplore = explorePlaces
+  .filter((p) => p.country === "Cambodia" && !alreadyShown(p.name, inSuggested))
+  .map((p) => p.name);
+const aboveTop = [...inSuggested, ...inExplore];
+const inTop = featuredPlaces.filter((p) => !alreadyShown(p.name, aboveTop)).map((p) => p.name);
+const aboveMore = [...aboveTop, ...inTop];
+const inMore = morePlaces.filter((p) => !alreadyShown(p.name, aboveMore)).map((p) => p.name);
 ---
 
 <BaseLayout
   title="Tos Tov: travel Cambodia"
   description="Find places to visit in Cambodia and book hotels and restaurants."
 >
+  <div class="home">
   <main>
     <!-- 1. Hero: photo, title, world map, search bar -->
     <Hero />
 
-    <!-- Suggested for You: Cambodia first, then this season's best countries -->
-    <SuggestedForYou />
+    <!-- The home page is about Cambodia only (a Khmer site). The world
+         map stays as it is; below it, only Cambodian places are shown. -->
 
-    <!-- Explore the World: attractions, gems, food, cafés, hotels (details on /explore/<id>) -->
-    <ExploreWorld />
+    <!-- Suggested for You: Cambodia's picks for this season -->
+    <SuggestedForYou homeOnly />
+
+    <!-- Explore Cambodia: attractions, gems, food, cafés, hotels (details on /explore/<id>) -->
+    <ExploreWorld onlyCountry="Cambodia" exclude={inSuggested} />
 
     <!-- 2–4. Country guide. Cambodia is the default; clicking a
          country with a full guide (src/data/guides.ts) swaps these
          sections for that country (src/scripts/guide.ts). -->
     <div data-guide="116">
       <!-- 2. Three featured places (overlap the hero) -->
-      <FeaturedPlaces />
+      <FeaturedPlaces exclude={aboveTop} />
 
       <!-- 3. "More places" carousel -->
-      <MorePlaces />
+      <MorePlaces exclude={aboveMore} />
 
-      <!-- 4. Hotels + restaurants to book -->
-      <StayAndEat />
     </div>
 
-    <!-- Other countries: top places, hidden gems, where to stay + eat -->
-    {guides.map((guide) => <CountryGuide guide={guide} />)}
-
     <!-- 5. Video + social links -->
-    <VideoCta />
+    <VideoCta thumbs={false} watch={false} />
   </main>
 
   <!-- 6. Footer with website address -->
   <Footer />
+  </div>
 
   <!-- Pop-up used by the "Book" buttons -->
   <BookingDialog />
@@ -73,4 +88,5 @@ import { guides } from "@/data/guides";
   import "@/scripts/video";
   import "@/scripts/suggest";
   import "@/scripts/explore";
+  import "@/scripts/motion"; // shared: sections fade + slide up once
 </script>

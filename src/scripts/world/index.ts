@@ -6,7 +6,7 @@
    - backdrop.ts the hero background photo
    - ../guide.ts the country guide under the hero
    Open:  click a country (or Enter on a dot)
-   Close: "← All countries", click the sea / outside the map, or Esc
+   Close: click the sea / outside the map, or press Esc
    ============================================================= */
 import { countryFrom, worldMap } from "./data";
 import { hideTooltip } from "./tooltip";
@@ -70,7 +70,7 @@ function closeCountry(): void {
   lastTrigger?.focus?.({ preventScroll: true });
 }
 
-// "← All countries" button
+// Back button (removed from the page; kept harmless if it returns)
 document.querySelector("[data-zoom-back]")?.addEventListener("click", closeCountry);
 
 // "Explore Cambodia" (shown for countries without a guide)

@@ -1,0 +1,1167 @@
+/* =============================================================
+   BOOKING STYLES (shared)
+   Used by the trip planner (flights) and the reservation page
+   (src/pages/plan/[country]/reserve.astro). The markup is made by
+   src/scripts/plan/book.ts. Moved here unchanged from TripPlanner.astro.
+   ============================================================= */
+/* =============================================================
+   BOOK THIS TRIP (rendered by scripts/plan/book.ts)
+   ============================================================= */
+.book {
+  margin-top: var(--space-7);
+  padding: var(--space-6);
+  border-radius: 28px;
+  background: var(--color-pond-deep);
+  color: var(--color-white);
+  box-shadow: 0 30px 60px -36px rgb(0 0 0 / 0.8);
+  scroll-margin-top: var(--space-4);
+}
+.book__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4) var(--space-6);
+  margin-bottom: var(--space-5);
+}
+.book__kicker,
+.booked__kicker {
+  font-size: var(--text-xs);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  text-transform: none;
+  color: var(--color-saffron);
+}
+.book__title {
+  font-family: var(--font-body);
+  font-weight: 700;
+  font-size: clamp(1.9rem, 3.4vw, 2.8rem);
+  line-height: 1.05;
+}
+.book__intro {
+  max-width: 34rem;
+  margin-top: var(--space-2);
+  color: rgb(251 248 242 / 0.85);
+}
+.book__steps {
+  display: flex;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.book__steps li {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0.4rem 0.9rem 0.4rem 0.45rem;
+  border-radius: var(--radius-pill);
+  background: rgb(255 255 255 / 0.08);
+  color: rgb(255 255 255 / 0.7);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.book__steps span {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.14);
+  font-size: 0.8rem;
+}
+.book__steps li[aria-current="step"] {
+  background: var(--color-white);
+  color: var(--color-ink);
+}
+.book__steps li[aria-current="step"] span,
+.book__steps li.is-done span {
+  background: var(--color-button);
+  color: var(--color-forest); /* AA contrast on brass */
+}
+
+/* Fields */
+.bk-search {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: var(--space-3);
+  align-items: end;
+  padding: var(--space-4);
+  border-radius: 20px;
+  background: rgb(255 255 255 / 0.07);
+}
+.bk-search .bk-field--place {
+  grid-column: span 3;
+}
+.bk-search .bk-field {
+  grid-column: span 2;
+}
+.bk-search .bk-field--place {
+  grid-column: span 3;
+}
+.bk-search .bk-btn--big {
+  grid-column: span 12;
+}
+.bk-field {
+  position: relative;
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.bk-field label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  text-transform: none;
+  color: rgb(255 255 255 / 0.75);
+}
+.bk-field input,
+.bk-field select,
+.bk-ages select {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 0.85rem;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: var(--color-white);
+  color: var(--color-ink);
+  font: inherit;
+}
+.bk-field input:focus-visible,
+.bk-field select:focus-visible {
+  outline: none;
+  border-color: var(--color-saffron);
+  box-shadow: 0 0 0 3px rgb(217 138 31 / 0.4);
+}
+.bk-ages {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  font-size: var(--text-sm);
+}
+.bk-ages label {
+  display: grid;
+  gap: 4px;
+}
+.bk-ages select {
+  width: 6rem;
+}
+.bk-sugg {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 5;
+  margin: 6px 0 0;
+  padding: 6px;
+  border-radius: 14px;
+  background: var(--color-white);
+  color: var(--color-ink);
+  list-style: none;
+  box-shadow: 0 20px 40px -18px rgb(0 0 0 / 0.6);
+}
+.bk-sugg li {
+  display: grid;
+  padding: 0.55rem 0.7rem;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.bk-sugg li span {
+  font-size: var(--text-xs);
+  color: var(--color-ink-muted);
+}
+.bk-sugg li:hover,
+.bk-sugg li[aria-selected="true"] {
+  background: #f3efe5;
+}
+.bk-sugg__none {
+  color: var(--color-ink-muted);
+  cursor: default !important;
+}
+
+/* Buttons */
+.bk-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 1.2rem;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-button); /* same flat brass as every main button */
+  color: var(--color-forest);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    background 0.2s ease,
+    color 0.2s ease;
+}
+.bk-btn:hover {
+  background: var(--color-forest);
+  color: var(--color-linen);
+}
+.bk-btn:disabled {
+  opacity: 0.65;
+  cursor: progress;
+}
+.bk-btn--big {
+  min-height: 54px;
+  font-size: var(--text-md);
+}
+.bk-link {
+  margin-top: var(--space-3);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: rgb(255 255 255 / 0.85);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.bk-status {
+  margin-bottom: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border-radius: 14px;
+  background: #fde7d6;
+  color: #8a3b12;
+  font-weight: 600;
+}
+.bk-small {
+  margin-top: var(--space-2);
+  font-size: var(--text-xs);
+  color: rgb(255 255 255 / 0.72);
+}
+
+/* Results */
+.bk-results__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin: var(--space-5) 0 var(--space-3);
+  scroll-margin-top: var(--space-4);
+}
+.bk-sort {
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  border-radius: var(--radius-pill);
+  background: rgb(255 255 255 / 0.1);
+}
+.bk-sort button {
+  min-height: 36px;
+  padding: 0 1rem;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: none;
+  color: var(--color-white);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.bk-sort button[aria-pressed="true"] {
+  background: var(--color-white);
+  color: var(--color-ink);
+}
+.bk-offers {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bk-offer {
+  display: grid;
+  grid-template-columns: 11rem minmax(0, 1fr) 12rem;
+  align-items: center;
+  gap: var(--space-4) var(--space-5);
+  padding: var(--space-4) var(--space-5);
+  border-radius: 20px;
+  background: var(--color-sandstone);
+  color: var(--color-ink);
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+.bk-offer:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 18px 36px -24px rgb(0 0 0 / 0.7);
+}
+.bk-offer.is-chosen {
+  box-shadow: 0 0 0 3px var(--color-saffron);
+}
+.bk-offer__air {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 700;
+}
+.bk-offer__air img,
+.bk-logo {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  object-fit: contain;
+}
+.bk-logo {
+  display: grid;
+  place-items: center;
+  background: var(--color-pond-deep);
+  color: var(--color-white);
+}
+.bk-offer__slices {
+  display: grid;
+  gap: var(--space-3);
+}
+.bk-slice__label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  text-transform: none;
+  color: var(--color-ink-muted);
+}
+.bk-slice__row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+}
+.bk-time {
+  display: grid;
+  line-height: 1.1;
+}
+.bk-time strong {
+  font-size: var(--text-lg);
+}
+.bk-time sup {
+  margin-left: 2px;
+  font-size: 0.7rem;
+  color: var(--color-saffron-dark);
+}
+.bk-time span {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--color-ink-muted);
+}
+.bk-line {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  font-size: 0.72rem;
+  color: var(--color-ink-muted);
+  text-align: center;
+}
+.bk-line i {
+  position: relative;
+  width: 100%;
+  height: 2px;
+  background: var(--color-line);
+}
+.bk-line i::after {
+  content: "✈";
+  position: absolute;
+  top: 50%;
+  right: -2px;
+  transform: translateY(-55%);
+  font-size: 0.8rem;
+  font-style: normal;
+  color: var(--color-pond-deep);
+}
+.bk-offer__buy {
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+  text-align: right;
+}
+.bk-offer__buy .bk-small {
+  margin: 0 0 var(--space-2);
+  color: var(--color-ink-muted);
+}
+.bk-price {
+  font-size: var(--text-xl);
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* Travellers */
+.bk-people {
+  display: grid;
+  gap: var(--space-4);
+  margin-top: var(--space-5);
+}
+.bk-person {
+  display: grid;
+  grid-template-columns: 7rem repeat(2, minmax(0, 1fr)) 10rem 10rem;
+  gap: var(--space-3);
+  margin: 0;
+  padding: var(--space-4);
+  border: 0;
+  border-radius: 20px;
+  background: rgb(255 255 255 / 0.07);
+}
+.bk-person--lead {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.bk-person:last-of-type {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.bk-person legend {
+  float: left;
+  grid-column: 1 / -1;
+  width: 100%;
+  margin-bottom: var(--space-1);
+  font-family: var(--font-body);
+  font-size: var(--text-md);
+}
+.bk-person legend span {
+  margin-left: var(--space-2);
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  color: rgb(255 255 255 / 0.7);
+}
+
+/* Review */
+.bk-review {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  gap: var(--space-5);
+  margin-top: var(--space-5);
+}
+.bk-h {
+  margin-bottom: var(--space-2);
+  font-family: var(--font-body);
+  font-weight: 700;
+  font-size: var(--text-lg);
+}
+.bk-list {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bk-list span {
+  color: rgb(255 255 255 / 0.7);
+}
+.bk-total {
+  padding: var(--space-5);
+  border-radius: 20px;
+  background: var(--color-sandstone);
+  color: var(--color-ink);
+}
+.bk-total dl {
+  display: grid;
+  margin: 0 0 var(--space-3);
+}
+.bk-total dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--color-line);
+}
+.bk-total dd {
+  display: grid;
+  justify-items: end;
+  margin: 0;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.bk-total dd small {
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--color-ink-muted);
+}
+.bk-total__est dd {
+  font-weight: 500;
+  color: var(--color-ink-muted);
+}
+.bk-total__due {
+  border-bottom: 0 !important;
+  font-size: var(--text-lg);
+}
+.bk-total .bk-small {
+  color: var(--color-ink-muted);
+}
+.bk-est {
+  padding: 0 0.35rem;
+  border-radius: 4px;
+  background: #efe9dc;
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+.bk-btn--pay {
+  width: 100%;
+  margin-top: var(--space-4);
+}
+
+/* Confirmation dialog */
+.booked {
+  width: min(40rem, 100% - 2rem);
+  padding: 0;
+  border: 0;
+  border-radius: 28px;
+  background: var(--color-pond-deep);
+  color: var(--color-white);
+}
+.booked:focus,
+.booked:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+.booked::backdrop {
+  background: rgb(10 18 14 / 0.7);
+  backdrop-filter: blur(4px);
+}
+.booked__panel {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-6);
+}
+.booked h2 {
+  font-family: var(--font-body);
+  font-weight: 700;
+  font-size: var(--text-xl);
+}
+.booked__ref strong {
+  display: block;
+  margin-top: 4px;
+  font-size: 2.2rem;
+  letter-spacing: 0.01em;
+}
+.booked .bk-offer {
+  grid-template-columns: 1fr;
+}
+.booked .bk-offer__buy {
+  justify-items: start;
+  text-align: left;
+}
+.booked__test {
+  padding: var(--space-2) var(--space-3);
+  border-radius: 12px;
+  background: rgb(255 255 255 / 0.1);
+  font-size: var(--text-sm);
+}
+.booked {
+  max-height: calc(100dvh - 2rem);
+}
+.booked__lines {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.booked__lines li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid rgb(255 255 255 / 0.14);
+}
+.booked__lines span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.booked__lines small {
+  font-size: var(--text-xs);
+  color: rgb(255 255 255 / 0.7);
+}
+.booked__lines em {
+  flex: none;
+  align-self: start;
+  padding: 0.15rem 0.6rem;
+  border-radius: var(--radius-pill);
+  background: rgb(255 255 255 / 0.12);
+  font-size: 0.72rem;
+  font-style: normal;
+  font-weight: 700;
+}
+.booked__lines .is-booked em {
+  background: var(--color-jade);
+  color: var(--color-pond-deep);
+}
+.booked__lines .is-refunded em,
+.booked__lines .is-unavailable em {
+  background: #fde7d6;
+  color: #8a3b12;
+}
+
+/* Flight ranking */
+.bk-skip {
+  margin-top: var(--space-3);
+  font-size: var(--text-sm);
+  color: rgb(255 255 255 / 0.75);
+}
+.bk-skip .bk-link {
+  margin: 0 0 0 4px;
+}
+.bk-picks {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin-top: var(--space-5);
+  scroll-margin-top: var(--space-4);
+}
+.bk-pick {
+  display: grid;
+  gap: 2px;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid rgb(255 255 255 / 0.18);
+  border-radius: 16px;
+  background: rgb(255 255 255 / 0.06);
+  color: var(--color-white);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+.bk-pick:hover {
+  background: rgb(255 255 255 / 0.12);
+}
+.bk-pick span {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  text-transform: none;
+  color: rgb(255 255 255 / 0.75);
+}
+.bk-pick strong {
+  font-size: var(--text-lg);
+}
+.bk-pick small {
+  font-size: var(--text-xs);
+  color: rgb(255 255 255 / 0.7);
+}
+.bk-pick.is-on {
+  border-color: var(--color-saffron);
+  background: var(--color-sandstone);
+  color: var(--color-ink);
+}
+.bk-pick.is-on span,
+.bk-pick.is-on small {
+  color: var(--color-ink-muted);
+}
+.bk-offers .bk-offer {
+  position: relative;
+}
+.bk-rank {
+  position: absolute;
+  top: -10px;
+  left: -10px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 3px solid var(--color-pond-deep);
+  border-radius: 50%;
+  background: var(--color-white);
+  color: var(--color-ink);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.bk-offer.is-top .bk-rank {
+  background: var(--color-button);
+  color: var(--color-forest); /* AA contrast on brass */
+}
+.bk-offer__air {
+  flex-wrap: wrap;
+}
+.bk-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  width: 100%;
+}
+.bk-tag {
+  padding: 0.1rem 0.5rem;
+  border-radius: var(--radius-pill);
+  background: #efe9dc;
+  color: var(--color-ink);
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+.bk-tag--best-value {
+  background: var(--color-button);
+  color: var(--color-forest); /* AA contrast on brass */
+}
+.bk-tag--cheapest {
+  background: var(--color-jade);
+  color: var(--color-pond-deep);
+}
+
+/* Hotels, tables & tickets */
+.bk-field--date {
+  max-width: 16rem;
+}
+.bk-group {
+  margin-top: var(--space-5);
+}
+.bk-group .bk-small {
+  margin: 0 0 var(--space-3);
+}
+.bk-items {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bk-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 8rem;
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border-radius: 16px;
+  background: var(--color-sandstone);
+  color: var(--color-ink);
+  transition: opacity 0.2s ease;
+}
+.bk-item.is-off {
+  opacity: 0.55;
+}
+.bk-item__main {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-width: 0;
+  cursor: pointer;
+}
+.bk-item__main > span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.bk-item__main small {
+  font-size: var(--text-xs);
+  color: var(--color-ink-muted);
+}
+.bk-check {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin-top: 2px;
+  accent-color: var(--color-saffron);
+  cursor: pointer;
+}
+.bk-item__opt {
+  grid-column: 2;
+  max-width: 16rem;
+  min-height: 40px;
+  padding: 0 0.6rem;
+  border: 1px solid var(--color-line);
+  border-radius: 10px;
+  background: var(--color-white);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: var(--text-sm);
+}
+.bk-item__price {
+  grid-column: 3;
+  display: grid;
+  justify-items: end;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.bk-item__price small {
+  font-size: 0.7rem;
+  font-weight: 500;
+  color: var(--color-ink-muted);
+}
+.bk-item__price .bk-est {
+  margin-top: 2px;
+}
+.bk-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: var(--space-5);
+}
+.bk-actions .bk-link {
+  margin: 0;
+}
+.bk-field--wide {
+  grid-column: 1 / -1;
+}
+.bk-field label span {
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.bk-field textarea {
+  width: 100%;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: var(--color-white);
+  color: var(--color-ink);
+  font: inherit;
+  resize: vertical;
+}
+.bk-total dt {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.bk-total dt .bk-est {
+  justify-self: start;
+}
+.bk-total dt small {
+  font-size: var(--text-xs);
+  font-weight: 400;
+  color: var(--color-ink-muted);
+}
+.bk-review .bk-link {
+  display: block;
+}
+
+@media (max-width: 1000px) {
+  .bk-search .bk-field,
+  .bk-search .bk-field--place {
+    grid-column: span 6;
+  }
+  .bk-offer {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bk-offer__buy {
+    justify-items: start;
+    text-align: left;
+  }
+  .bk-person,
+  .bk-person:last-of-type,
+  .bk-review {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bk-item {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .bk-item__opt {
+    grid-column: 1;
+    grid-row: 2;
+    margin-left: calc(22px + var(--space-3));
+  }
+  .bk-item__price {
+    grid-column: 2;
+    grid-row: 1;
+  }
+}
+@media (max-width: 560px) {
+  .book {
+    padding: var(--space-5) var(--space-4);
+    border-radius: 20px;
+  }
+  .bk-search .bk-field,
+  .bk-search .bk-field--place {
+    grid-column: span 12;
+  }
+  .bk-picks {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bk-item__opt {
+    max-width: none;
+    margin-left: 0;
+    grid-column: 1 / -1;
+  }
+}
+@media print {
+  .book {
+    display: none !important;
+  }
+}
+
+/* =============================================================
+   PLAN PAGE: FLIGHTS BLOCK + POP-UP, "ALL GOOD? RESERVE NOW"
+   ============================================================= */
+.bk-actions--start {
+  justify-content: flex-start;
+}
+
+/* Flight search pop-up (inside the Flights block, so its styles apply) */
+.flightpop {
+  width: min(64rem, 100% - 2rem);
+  max-height: min(90vh, 60rem);
+  padding: 0;
+  border: 0;
+  border-radius: 24px;
+  background: var(--color-pond-deep);
+  color: var(--color-white);
+  box-shadow: 0 40px 80px -30px rgb(0 0 0 / 0.8);
+}
+.flightpop::backdrop {
+  background: rgb(10 22 18 / 0.7);
+  backdrop-filter: blur(4px);
+}
+.flightpop__panel {
+  padding: var(--space-6);
+}
+.flightpop__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-bottom: var(--space-5);
+}
+.flightpop__title {
+  font-family: var(--font-body);
+  font-weight: 700;
+  font-size: var(--text-xl);
+}
+.flightpop__close {
+  display: grid;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
+  border: 1px solid rgb(255 255 255 / 0.4);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-white);
+  font-size: var(--text-md);
+  cursor: pointer;
+}
+.flightpop__close:hover {
+  background: rgb(255 255 255 / 0.12);
+}
+
+/* "All good? Reserve now" */
+.reservecta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-5);
+  margin-top: var(--space-7);
+  padding: var(--space-6);
+  border-radius: 28px;
+  background: var(--color-linen);
+  color: var(--color-forest);
+  box-shadow: 0 30px 60px -36px rgb(0 0 0 / 0.6);
+}
+.reservecta__title {
+  font-family: var(--font-body);
+  font-weight: 700;
+  font-size: clamp(1.6rem, 3vw, 2.2rem);
+  line-height: 1.1;
+}
+.reservecta__text {
+  max-width: 40rem;
+  margin-top: var(--space-2);
+  color: var(--color-ink-muted);
+}
+.reservecta__btn {
+  min-height: 3.5rem;
+  padding-inline: var(--space-6);
+  font-size: var(--text-base);
+}
+
+@media (max-width: 640px) {
+  .flightpop__panel,
+  .reservecta {
+    padding: var(--space-4);
+  }
+  .reservecta__btn {
+    width: 100%;
+  }
+}
+
+/* =============================================================
+   REVIEW AND PAY: THE TRIP VOUCHER
+   One linen voucher: the trip on the left, a payment stub on the
+   right, joined by a dashed perforation with two notches (the only
+   decoration: it says "this part is what you pay"). On phones the
+   stub sits under the trip and the perforation runs across.
+   ============================================================= */
+.voucher {
+  --notch: 1.1rem;
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(16rem, 21rem);
+  margin-top: var(--space-5);
+  border-radius: 22px;
+  background: var(--color-linen);
+  color: var(--color-forest);
+  box-shadow: 0 30px 60px -34px rgb(0 0 0 / 0.75);
+}
+.voucher__trip {
+  padding: var(--space-6);
+}
+.voucher__stub {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-6);
+  border-left: 2px dashed rgb(30 51 40 / 0.25);
+}
+/* The two notches, cut into the voucher where the perforation meets its edges */
+.voucher__stub::before,
+.voucher__stub::after {
+  content: "";
+  position: absolute;
+  left: calc(var(--notch) / -2 - 1px);
+  width: var(--notch);
+  height: var(--notch);
+  border-radius: 50%;
+  background: var(--color-pond-deep); /* the panel behind the voucher */
+}
+.voucher__stub::before {
+  top: calc(var(--notch) / -2);
+}
+.voucher__stub::after {
+  bottom: calc(var(--notch) / -2);
+}
+
+/* ---------- The trip ---------- */
+.voucher__when {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-saffron-dark);
+}
+.voucher__title {
+  margin-top: var(--space-1);
+  font-family: var(--font-body);
+  font-weight: 700;
+  font-size: clamp(1.6rem, 3vw, 2.1rem);
+  line-height: 1.1;
+}
+.voucher__facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: var(--space-3) var(--space-5);
+  margin: var(--space-5) 0 0;
+}
+.voucher__facts dt {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--color-saffron-dark);
+}
+.voucher__facts dd {
+  margin: 2px 0 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.voucher__h {
+  margin-top: var(--space-6);
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid rgb(30 51 40 / 0.15);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.voucher__lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.voucher__line {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-4);
+  padding-block: var(--space-3);
+  border-bottom: 1px solid rgb(30 51 40 / 0.1);
+}
+.voucher__name {
+  display: grid;
+  gap: 2px;
+  font-weight: 600;
+}
+.voucher__name small {
+  font-size: var(--text-sm);
+  font-weight: 400;
+  color: var(--color-ink-muted);
+}
+.voucher__amount {
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.voucher__est {
+  font-size: var(--text-xs);
+  font-style: normal;
+  font-weight: 600;
+  color: var(--color-saffron-dark);
+}
+.voucher__edit {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  margin-top: var(--space-5);
+}
+.voucher .bk-link {
+  color: var(--color-forest);
+  text-decoration-color: var(--color-brass);
+  text-underline-offset: 4px;
+}
+
+/* ---------- The payment stub ---------- */
+.voucher__label {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-saffron-dark);
+}
+.voucher__total {
+  font-family: var(--font-body);
+  font-weight: 700;
+  font-size: clamp(2.2rem, 4vw, 2.8rem);
+  line-height: 1;
+  letter-spacing: -0.01em;
+}
+.voucher__fine {
+  font-size: var(--text-xs);
+  line-height: 1.5;
+  color: var(--color-ink-muted);
+}
+.voucher__stub .bk-btn--pay {
+  width: 100%;
+  margin-top: auto;
+}
+
+/* ---------- Phones: stub under the trip, perforation across ---------- */
+@media (max-width: 760px) {
+  .voucher {
+    grid-template-columns: 1fr;
+  }
+  .voucher__trip,
+  .voucher__stub {
+    padding: var(--space-5);
+  }
+  .voucher__stub {
+    border-left: 0;
+    border-top: 2px dashed rgb(30 51 40 / 0.25);
+  }
+  .voucher__stub::before,
+  .voucher__stub::after {
+    top: calc(var(--notch) / -2 - 1px);
+    bottom: auto;
+  }
+  .voucher__stub::before {
+    left: calc(var(--notch) / -2);
+  }
+  .voucher__stub::after {
+    left: auto;
+    right: calc(var(--notch) / -2);
+  }
+}
+
+/* Phones: finished and coming steps shrink to their number; the current
+   step keeps its name, so the row always fits */
+@media (max-width: 640px) {
+  .book__steps {
+    flex-wrap: nowrap;
+  }
+  .book__steps li:not([aria-current="step"]) {
+    padding: 0.4rem;
+    font-size: 0; /* hides the step name, keeps the number */
+  }
+  .book__steps li:not([aria-current="step"]) span {
+    font-size: 0.8rem;
+  }
+}

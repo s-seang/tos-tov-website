@@ -31,8 +31,11 @@ export function showBackdrop(id: string): void {
   if (img.getAttribute("src") === info.backdrop && img.complete) {
     reveal(); // same photo already loaded (e.g. same country clicked again)
   } else {
-    img.onload = reveal;
+    // Decode the (large) photo in the background first, so the zoom running at
+    // the same time doesn't hitch; fall back to load for older browsers
     img.src = info.backdrop;
+    if (typeof img.decode === "function") img.decode().then(reveal, reveal);
+    else img.onload = reveal;
   }
 }
 

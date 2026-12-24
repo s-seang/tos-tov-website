@@ -124,7 +124,7 @@ export function renderOptions(options: Option[], pool: TripPool, chosen: string 
           <span class="opt__stats"><span><strong>${o.days.length}</strong> days</span><span><strong>${places}</strong> place${places === 1 ? "" : "s"}</span><span><strong>${hrs(o.travelHours)}</strong> travel</span></span>
           <span class="opt__foot">
             <span class="opt__cost" id="opt-cost-${i}">${money(o.total)} <small>est. total${people > 1 ? ` for ${people}` : ""}</small></span>
-            <span class="opt__go" aria-hidden="true">View plan <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+            <span class="opt__go" aria-hidden="true">View plan</span>
           </span>
         </span>
       </button>`;
@@ -142,21 +142,20 @@ export function renderHero(option: Option, pool: TripPool, a: Answers, chosen: b
   const main = final
     ? `<button type="button" class="phero__btn" data-print>Print or save as PDF</button>`
     : chosen
-      ? `<button type="button" class="phero__btn" data-finalize>Finalize my trip →</button>`
+      ? `<button type="button" class="phero__btn" data-finalize>Finalize my trip</button>`
       : `<button type="button" class="phero__btn" data-choose>Choose this plan</button>`;
   const switcher =
     count > 1 && !final
-      ? `<div class="phero__switch" role="group" aria-label="Switch plan">${Array.from({ length: count }, (_, i) => `<button type="button" data-switch="${i}" aria-pressed="${i === index}" aria-label="Plan ${LETTERS[i]}"><span class="dot dot--${i}"></span>${LETTERS[i]}</button>`).join("")}</div>`
+      ? `<div class="phero__switch" role="group" aria-label="Switch plan" style="--i:${index}"><span class="phero__pill" aria-hidden="true"></span>${Array.from({ length: count }, (_, i) => `<button type="button" data-switch="${i}" aria-pressed="${i === index}" aria-label="Plan ${LETTERS[i]}"><span class="dot dot--${i}"></span>${LETTERS[i]}</button>`).join("")}</div>`
       : "";
   return `<header class="phero phero--${index}">
       <div class="phero__media phero__media--${Math.max(pics.length, 1)}" aria-hidden="true">${pics.length ? pics.map((s) => `<img src="${esc(s.image)}" alt="" decoding="async" />`).join("") : `<span class="opt__noimg"></span>`}</div>
       <div class="phero__shade" aria-hidden="true"></div>
       <div class="phero__bar">
-        <button type="button" class="phero__back" ${final ? "data-unfinal" : "data-back"}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>All plans</button>
+        <button type="button" class="phero__back" ${final ? "data-unfinal" : "data-back"}>All plans</button>
         ${switcher}
       </div>
       <div class="phero__body">
-        <p class="phero__kicker"><span class="dot dot--${index}"></span>${final ? "Your itinerary · " : ""}Plan ${LETTERS[index]} · ${esc(pool.name)}</p>
         <h2 class="phero__title" id="plan-title" tabindex="-1">${esc(option.title)}</h2>
         <p class="phero__blurb">${esc(option.blurb)} Starts and ends in ${esc(pool.arrival.name)}.</p>
         <p class="phero__route">${towns.map((t) => `<span>${esc(t)}</span>`).join("")}${loop ? `<span class="opt__loop">back to ${esc(option.towns[0])}</span>` : ""}</p>
@@ -211,7 +210,7 @@ function sourcesLine(p: ExplorePlace): string {
   return `<p class="src">Sources: ${p.sources.map((s) => `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.label)}</a>`).join(" · ")}</p>`;
 }
 const pageLink = (p: ExplorePlace, page?: boolean) =>
-  page ? `<p><a href="/explore/${esc(p.id)}">Full page with photos and sources →</a></p>` : sourcesLine(p);
+  page ? `<p><a href="/explore/${esc(p.id)}">Full page with photos and sources</a></p>` : sourcesLine(p);
 
 /** Video thumbnails that play in the shared player (VideoDialog). */
 function videoTiles(list: { id: string; title: string; channel?: string }[]): string {
@@ -249,7 +248,7 @@ function stopFacts(stop: PoolStop, country: string): string {
   const phone = p?.contact?.phone?.join(", ");
   const web = p?.contact?.website;
   rows.push(`<dt>Contact</dt><dd>${phone || web ? [phone ? esc(phone) : "", web ? `<a href="${esc(web)}" target="_blank" rel="noopener">Website</a>` : ""].filter(Boolean).join(" · ") : `<span data-g-contact="${esc(q)}">${live(q, "Phone, website and reviews")}</span>`}</dd>`);
-  const more = p && stop.page ? `<p><a href="/explore/${esc(p.id)}">Full page with photos and sources →</a></p>` : p ? sourcesLine(p) : "";
+  const more = p && stop.page ? `<p><a href="/explore/${esc(p.id)}">Full page with photos and sources</a></p>` : p ? sourcesLine(p) : "";
   return `<details open><summary>Hours, fees &amp; location</summary><dl class="facts facts--row">${rows.map((r) => `<div>${r}</div>`).join("")}</dl>${more}</details>`;
 }
 
@@ -272,7 +271,6 @@ function stopHtml(it: Visit, num: number, pool: TripPool, dayN: number): string 
     <div class="stop__media">
       <div class="stop__pic">
         ${photo(stop, "stop__photo")}
-        <span class="stop__num" aria-hidden="true">${num}</span>
       </div>
       ${stop.custom ? "" : videoTiles(videosOf(stop.explore).length ? videosOf(stop.explore) : stop.video ? [{ ...stop.video, channel: "" }] : [])}
     </div>
@@ -379,7 +377,8 @@ export function renderPlan(option: Option, pool: TripPool, a: Answers, stayWords
     .map((d: Day) => {
       const items = d.items
         .map((it: Item) => {
-          if (it.type === "arrive") return `<li class="note"><span class="leg__icon" aria-hidden="true">🛬</span><span>Arrive in ${esc(it.city)}, transfer and check in</span></li>`;
+          // Arrival: the day's title already says the town; no extra line
+          if (it.type === "arrive") return "";
           if (it.type === "travel") return legHtml(it.leg, it.final);
           if (it.type === "free") return `<li class="note note--free"><span class="leg__icon" aria-hidden="true">☀︎</span><span>Free day in ${esc(it.base)}: go back to a favourite place, try the local food, or rest. <button type="button" class="link" data-change="stop" data-id="" data-day="${d.n}">Add a place</button></span></li>`;
           return stopHtml(it, numbers.get(it.stop.id) ?? 0, pool, d.n);
@@ -393,7 +392,6 @@ export function renderPlan(option: Option, pool: TripPool, a: Answers, stayWords
         <header class="day__head">
           <div><p class="day__date">${d.date ? esc(fmtDate(d.date)) : `Day ${d.n} of ${option.days.length}`}</p>
           <h3 class="day__title" id="day-${d.n}">Day ${d.n} · ${esc(d.base)}</h3></div>
-          <p class="day__cost">Day budget <strong>${money(d.cost.total)}</strong>${a.people > 1 ? ` for ${a.people}` : ""} ${EST}</p>
         </header>
         <ol class="items">${items}</ol>
         <div class="extras">${eat}${stay}</div>
@@ -401,9 +399,8 @@ export function renderPlan(option: Option, pool: TripPool, a: Answers, stayWords
     })
     .join("");
 
-  const n = option.days.length;
   return `${warn}
-    <h3 class="days__title">Day by day <span>${n} day${n === 1 ? "" : "s"}</span></h3>
+    <h3 class="days__title">Day by day</h3>
     <div class="days">${days}</div>
     <div class="add"><p><strong>Want somewhere else too?</strong> Add a place and the days, times and budget update.</p>
       <button type="button" class="button button--primary" data-change="stop" data-id="" data-day="0">+ Add a place</button></div>`;
@@ -419,26 +416,31 @@ export function renderMap(option: Option, pool: TripPool, index: number): string
   const spots = new Map<string, PoolSpot>();
   for (const d of option.days) for (const p of [...d.eat, ...(d.stay ? [d.stay] : [])]) if (p.spot.xy) spots.set(p.spot.name, p.spot);
 
-  // Several places in one town share a spot: fan them out a little
-  const seen = new Map<string, number>();
+  // Several places in one town share a spot: fan them out a little. The arrival
+  // city counts as taken, so a stop there sits beside its dot, not on top of it.
+  const seen = new Map<string, number>([[`${Math.round(home[0] / 14)}:${Math.round(home[1] / 14)}`, 1]]);
   const pins = stops
     .map((s, i) => {
       const key = `${Math.round(s.xy[0] / 14)}:${Math.round(s.xy[1] / 14)}`;
       const k = seen.get(key) ?? 0;
       seen.set(key, k + 1);
-      const r = k ? 14 + k * 2 : 0;
+      const r = k ? 24 + k * 3 : 0; // marks are bigger now: fan out a little wider
       const x = s.xy[0] + Math.cos(k * 1.9) * r;
       const y = s.xy[1] + Math.sin(k * 1.9) * r;
-      return `<g class="pin" data-pin="${esc(s.id)}"><title>${esc(`${i + 1}. ${s.name}`)}</title><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="10"/><text x="${x.toFixed(1)}" y="${y.toFixed(1)}">${i + 1}</text></g>`;
+      return `<g class="pin" data-pin="${esc(s.id)}"><title>${esc(`${i + 1}. ${s.name}`)}</title><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="16"/><text x="${x.toFixed(1)}" y="${y.toFixed(1)}">${i + 1}</text></g>`;
     })
     .join("");
   const spotPins = [...spots.values()]
-    .map((s) => `<rect class="pin-spot" x="${s.xy![0] - 5}" y="${s.xy![1] - 5}" width="10" height="10" rx="2"><title>${esc(s.name)}</title></rect>`)
+    .map((s) => `<rect class="pin-spot" x="${s.xy![0] - 7}" y="${s.xy![1] - 7}" width="14" height="14" rx="3"><title>${esc(s.name)}</title></rect>`)
     .join("");
+  // The arrival city's name goes on the side of its dot that has room
+  // (to the left near the right edge, so it is never cut off)
+  const nameLeft = home[0] > pool.map.width * 0.6;
+  const nameX = nameLeft ? home[0] - 18 : home[0] + 18;
   return `<g class="route route--${index}"><polyline class="route-line" points="${line}"/>
     ${spotPins}
-    <circle class="pin-home" cx="${home[0]}" cy="${home[1]}" r="7"><title>${esc(pool.arrival.name)} (arrival)</title></circle>
-    <text class="pin-label" x="${home[0] + 11}" y="${home[1] + 4}">${esc(pool.arrival.name)}</text>
+    <circle class="pin-home" cx="${home[0]}" cy="${home[1]}" r="11"><title>${esc(pool.arrival.name)} (arrival)</title></circle>
+    <text class="pin-label" x="${nameX}" y="${home[1]}" text-anchor="${nameLeft ? "end" : "start"}">${esc(pool.arrival.name)}</text>
     ${pins}</g>`;
 }
 
